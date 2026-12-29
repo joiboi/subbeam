@@ -23,7 +23,6 @@ internal data class OpenSubtitleChoice(
     fun displayName(): String = buildString {
         append(release.ifBlank { fileName })
         append(" · ").append(language.uppercase())
-        append(" · ").append(downloads).append(" downloads")
         if (hearingImpaired) append(" · SDH")
     }
 }
@@ -38,7 +37,7 @@ internal data class OpenSubtitleGroup(
     fun displayName(): String = buildString {
         append(title.ifBlank { "Unknown title" })
         if (year.isNotBlank()) append(" (").append(year).append(")")
-        append(" · ").append(files.size).append(" subtitles")
+        append(if (type == "show") " · choose episode" else " · ${files.size} subtitles")
     }
 }
 internal data class DownloadedOpenSubtitle(val fileName: String, val bytes: ByteArray)
@@ -62,79 +61,145 @@ internal class OpenSubtitlesClient {
         return OpenSubtitlesSession(token, "https://$host/api/v1")
     }
 
+    private val finderBase = "https://v3-cinemeta.strem.io"
+    private val subtitleBase = "https://opensubtitles-v3.strem.io"
+    private val fileBase = "https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/"
+    private val episodePattern = Regex("(?i)[\\s,:-]*\\b(?:s(?:eason)?\\s*(\\d{1,2})[\\s,:-]*e(?:p(?:isode)?)?\\s*(\\d{1,3})|(\\d{1,2})x(\\d{1,3}))\\b.*$")
+
+    /** Finds titles by name, then subtitles by IMDb id, as Stremio does. */
     fun search(baseUrl: String, query: String, language: String, type: String): List<OpenSubtitleGroup> {
-        val encodedQuery = URLEncoder.encode(query, "UTF-8")
-        val encodedLanguage = URLEncoder.encode(language, "UTF-8")
-        val url = URL("${normalizeBase(baseUrl)}/subtitles?query=$encodedQuery&languages=$encodedLanguage&type=${URLEncoder.encode(type, "UTF-8")}&order_by=download_count&order_direction=desc&limit=30")
-        val json = JSONObject(request(url, "GET").toString(Charsets.UTF_8))
-        val data = json.optJSONArray("data") ?: JSONArray()
-        data class GroupBuilder(
-            val id: String, val title: String, val year: String, val type: String,
-            var coverUrl: String, val files: LinkedHashMap<Long, OpenSubtitleChoice>
-        )
-        val groups = linkedMapOf<String, GroupBuilder>()
-        for (i in 0 until data.length()) {
-            val attributes = data.optJSONObject(i)?.optJSONObject("attributes") ?: continue
-            val files = attributes.optJSONArray("files") ?: continue
-            val feature = attributes.optJSONObject("feature_details")
-            val languageName = attributes.optString("language", language)
-            val downloads = attributes.optInt("download_count", 0)
-            val sdh = attributes.optBoolean("hearing_impaired", false)
-            val featureType = feature?.optString("feature_type", "").orEmpty()
-            val wantedType = if (type == "movie") "movie" else "episode"
-            if (featureType.isNotBlank() && when (wantedType) {
-                "movie" -> !featureType.equals("Movie", true)
-                else -> !(featureType.equals("Episode", true) || featureType.equals("Tvshow", true))
-            }) continue
-            val isEpisode = wantedType == "episode"
-            val title = if (isEpisode) feature?.optString("parent_title", "").orEmpty()
-                .ifBlank { feature?.optString("title", "").orEmpty() }
-            else feature?.optString("title", "").orEmpty()
-                .ifBlank { feature?.optString("movie_name", "").orEmpty() }
-            val year = feature?.optString("year", "").orEmpty().takeUnless { it == "null" }.orEmpty()
-            val groupId = if (isEpisode) feature?.optString("parent_feature_id", "").orEmpty()
-                .ifBlank { "show:${title.lowercase()}:$year" }
-            else feature?.optString("feature_id", "").orEmpty()
-                .ifBlank { "movie:${title.lowercase()}:$year" }
-            val related = attributes.optJSONArray("related_links") ?: JSONArray()
-            val coverUrl = (0 until related.length()).asSequence()
-                .mapNotNull { related.optJSONObject(it)?.optString("img_url") }
-                .firstOrNull { it.startsWith("https://") }.orEmpty()
-            val group = groups.getOrPut(groupId) {
-                GroupBuilder(groupId, title.ifBlank { query }, year, if (isEpisode) "episode" else "movie", coverUrl, linkedMapOf())
-            }
-            if (group.coverUrl.isBlank()) group.coverUrl = coverUrl
-            for (j in 0 until files.length()) {
-                val file = files.optJSONObject(j) ?: continue
-                val id = file.optString("file_id").toLongOrNull() ?: continue
-                val name = file.optString("file_name", "subtitle.srt")
-                val label = attributes.optString("release", "").ifBlank { name.substringBeforeLast('.', name) }
-                group.files.putIfAbsent(id, OpenSubtitleChoice(id, name, languageName, label, downloads, sdh))
-            }
+        val match = episodePattern.find(query)
+        val name = (if (match == null) query else query.substring(0, match.range.first)).trim()
+        if (name.isBlank()) throw IOException("Enter a title.")
+        val seen = SeenTitles()
+        val exact = { group: OpenSubtitleGroup -> group.title.equals(name, ignoreCase = true) }
+        val groups = if (match != null) {
+            val numbers = match.groupValues.drop(1).filter { it.isNotEmpty() }.map { it.toInt() }
+            findTitles("series", name).mapNotNull { withFiles(it, language, numbers[0], numbers[1], seen) }
+        } else when (type) {
+            "episode" -> findShows(name).ifEmpty { findMovies(name, language, seen) }
+            "movie" -> findMovies(name, language, seen).ifEmpty { findShows(name) }
+            else -> (findShows(name).take(5) + findMovies(name, language, seen)).sortedByDescending(exact)
         }
-        return groups.values.mapNotNull { group ->
-            val files = group.files.values.toList()
-            if (files.isEmpty()) null else OpenSubtitleGroup(group.id, group.title, group.year, group.type, group.coverUrl, files)
+        if (groups.isEmpty()) throw IOException(seen.explain(name, language))
+        return groups
+    }
+
+    internal data class Episode(val season: Int, val number: Int, val name: String)
+
+    /** All episodes of a show, seasons in order, specials last. */
+    fun episodes(showId: String): List<Episode> {
+        checkId(showId)
+        val videos = JSONObject(get("$finderBase/meta/series/$showId.json")).optJSONObject("meta")?.optJSONArray("videos") ?: JSONArray()
+        val list = (0 until videos.length()).mapNotNull { videos.optJSONObject(it) }.mapNotNull { video ->
+            val season = video.optInt("season", -1)
+            val number = video.optInt("episode", video.optInt("number", -1))
+            if (season < 0 || number < 0) null
+            else Episode(season, number, video.optString("name").takeUnless { it == "null" }.orEmpty())
+        }.distinctBy { it.season to it.number }.sortedWith(compareBy({ if (it.season == 0) Int.MAX_VALUE else it.season }, { it.number }))
+        if (list.isEmpty()) throw IOException("No episode list for this show. Search with the number, like: Dark S01E01")
+        return list
+    }
+
+    /** Subtitle files for one chosen episode. */
+    fun episodeSubtitles(showId: String, title: String, season: Int, episode: Int, language: String): OpenSubtitleGroup {
+        checkId(showId)
+        val seen = SeenTitles()
+        return withFiles(Title(showId, title, "", true), language, season, episode, seen)
+            ?: throw IOException(seen.explain(title, language))
+    }
+
+    private data class Title(val id: String, val name: String, val year: String, val isShow: Boolean)
+
+    private inner class SeenTitles {
+        val languages = sortedSetOf<String>()
+        var first: String? = null
+        fun explain(name: String, language: String): String {
+            val title = first ?: return "No title found for \"$name\". Check the spelling, or use the English name."
+            val known = languageNames.filterKeys { code -> languageCodes[code].orEmpty().any { it in languages } }.values
+            return "Found $title, but no ${languageNames[language] ?: language} subtitle." +
+                if (known.isEmpty()) " No other language either." else " There is: ${known.joinToString(", ")}."
         }
     }
 
-    fun download(token: String, baseUrl: String, fileId: Long): DownloadedOpenSubtitle {
-        val body = JSONObject().put("file_id", fileId).put("sub_format", "srt").toString()
-        val json = JSONObject(request(URL("${normalizeBase(baseUrl)}/download"), "POST", body, token).toString(Charsets.UTF_8))
-        val link = json.optString("link")
-        if (link.isBlank()) throw IOException(json.optString("message", "OpenSubtitles returned no download link."))
-        val name = json.optString("file_name", "opensubtitles-$fileId.srt")
-        val connection = (URL(link).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 20_000
-            readTimeout = 30_000
-            setRequestProperty("User-Agent", userAgent)
+    private fun checkId(id: String) { if (!id.matches(Regex("tt\\d{1,12}"))) throw IOException("Unknown show.") }
+
+    private fun posterUrl(id: String) = "https://images.metahub.space/poster/small/$id/img"
+
+    private fun findShows(name: String): List<OpenSubtitleGroup> = findTitles("series", name, 8)
+        .map { OpenSubtitleGroup(it.id, it.name, it.year, "show", posterUrl(it.id), emptyList()) }
+
+    private fun findMovies(name: String, language: String, seen: SeenTitles): List<OpenSubtitleGroup> =
+        findTitles("movie", name).mapNotNull { withFiles(it, language, 0, 0, seen) }
+
+    private fun withFiles(title: Title, language: String, season: Int, episode: Int, seen: SeenTitles): OpenSubtitleGroup? {
+        val path = if (title.isShow) "series/${title.id}:$season:$episode" else "movie/${title.id}"
+        val label = title.name + if (title.isShow) " S%02dE%02d".format(season, episode) else ""
+        val list = try { JSONObject(get("$subtitleBase/subtitles/$path.json")).optJSONArray("subtitles") }
+            catch (error: IOException) { null } ?: return null
+        val items = (0 until list.length()).mapNotNull { list.optJSONObject(it) }
+        if (seen.first == null) { seen.first = label; items.forEach { seen.languages += it.optString("lang") } }
+        val wanted = languageCodes[language] ?: listOf(language)
+        val files = items.filter { it.optString("lang") in wanted }
+            .mapNotNull { item ->
+                val fileId = item.optString("url").substringAfterLast('/').toLongOrNull() ?: return@mapNotNull null
+                val fileName = item.optString("subtitleFileName").ifBlank { "subtitle-$fileId.srt" }
+                OpenSubtitleChoice(fileId, fileName, language, item.optString("movieReleaseName"), 0, false)
+            }
+            .distinctBy { it.fileId }.sortedByDescending { netflixScore(it.release + " " + it.fileName) }.take(40)
+        if (files.isEmpty()) return null
+        return OpenSubtitleGroup(title.id, label, title.year, if (title.isShow) "episode" else "movie", posterUrl(title.id), files)
+    }
+
+    private fun findTitles(kind: String, name: String, limit: Int = 5): List<Title> {
+        var metas = catalog(kind, name)
+        val withoutYear = name.replace(Regex("\\s*\\(?\\b(?:19|20)\\d{2}\\)?$"), "")
+        if (metas.length() == 0 && withoutYear != name && withoutYear.isNotBlank()) metas = catalog(kind, withoutYear)
+        return (0 until metas.length()).mapNotNull { metas.optJSONObject(it) }
+            .filter { it.optString("id").matches(Regex("tt\\d+")) }.take(limit)
+            .map { Title(it.optString("id"), it.optString("name", name), it.optString("releaseInfo").takeUnless { y -> y == "null" }.orEmpty(), kind == "series") }
+    }
+
+    private fun catalog(kind: String, name: String): JSONArray {
+        val encoded = URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+        return JSONObject(get("$finderBase/catalog/$kind/top/search=$encoded.json")).optJSONArray("metas") ?: JSONArray()
+    }
+
+    private val languageNames = linkedMapOf("en" to "English", "zh" to "Chinese (Simplified)", "zh-tw" to "Chinese (Traditional)", "ms" to "Malay", "id" to "Indonesian", "ta" to "Tamil", "th" to "Thai", "vi" to "Vietnamese", "tl" to "Filipino", "ar" to "Arabic", "bn" to "Bengali", "nl" to "Dutch", "fr" to "French", "de" to "German", "hi" to "Hindi", "it" to "Italian", "ja" to "Japanese", "ko" to "Korean", "fa" to "Persian", "pl" to "Polish", "pt" to "Portuguese", "ru" to "Russian", "es" to "Spanish", "tr" to "Turkish", "uk" to "Ukrainian")
+
+    /** Files timed to Netflix's own release fit best, then other web releases. */
+    private fun netflixScore(name: String): Int = when {
+        Regex("(?i)(^|[^a-z])(nf|netflix)([^a-z]|$)").containsMatchIn(name) -> 2
+        name.contains("web", ignoreCase = true) -> 1
+        else -> 0
+    }
+
+    private val languageCodes = mapOf(
+        "en" to listOf("eng"), "zh" to listOf("zho", "chi", "zhe"), "zh-tw" to listOf("zht", "zhe"), "ms" to listOf("msa", "may"), "id" to listOf("ind"),
+        "ta" to listOf("tam"), "th" to listOf("tha"), "vi" to listOf("vie"), "tl" to listOf("tgl", "fil"), "bn" to listOf("ben"),
+        "ar" to listOf("ara"), "fr" to listOf("fra", "fre"), "de" to listOf("deu", "ger"), "hi" to listOf("hin"),
+        "it" to listOf("ita"), "ja" to listOf("jpn"), "ko" to listOf("kor"), "fa" to listOf("fas", "per"),
+        "pt" to listOf("por", "pob"), "ru" to listOf("rus"), "es" to listOf("spa", "spn"), "tr" to listOf("tur"),
+        "uk" to listOf("ukr"), "nl" to listOf("nld", "dut"), "pl" to listOf("pol")
+    )
+
+    fun download(token: String, baseUrl: String, fileId: Long): DownloadedOpenSubtitle =
+        DownloadedOpenSubtitle("subtitle-$fileId.srt", unpack(getBytes("$fileBase$fileId")))
+
+    private fun get(url: String): String = getBytes(url).toString(Charsets.UTF_8)
+
+    private fun getBytes(url: String): ByteArray {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 20_000
+            setRequestProperty("User-Agent", "SubBeam")
         }
         try {
             val code = connection.responseCode
-            if (code !in 200..299) throw IOException("Subtitle file download failed (HTTP $code).")
+            if (code !in 200..299) throw IOException("Subtitle search is not answering (HTTP $code).")
             val bytes = connection.inputStream.use { it.readBytes() }
-            return DownloadedOpenSubtitle(name, unpack(bytes))
+            if (bytes.size > 8 * 1024 * 1024) throw IOException("The answer was too big.")
+            return bytes
         } finally { connection.disconnect() }
     }
 

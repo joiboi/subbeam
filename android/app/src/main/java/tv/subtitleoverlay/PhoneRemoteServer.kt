@@ -25,19 +25,16 @@ internal class PhoneRemoteServer(
     private val onStateChanged: (Boolean, String?) -> Unit
 ) {
     companion object {
-        private const val IDLE_TIMEOUT_MS = 30 * 60 * 1000L
+        private const val IDLE_TIMEOUT_MS = 6 * 60 * 60 * 1000L
         private const val ACCEPT_POLL_TIMEOUT_MS = 60_000
     }
 
     private val alive = AtomicBoolean(false)
-    private val token = ByteArray(24).also { SecureRandom().nextBytes(it) }
-        .joinToString("") { "%02x".format(Locale.ROOT, it) }
     private val pairingCode = "%08d".format(Locale.ROOT, SecureRandom().nextInt(100_000_000))
     @Volatile private var server: ServerSocket? = null
     private var failedPairAttempts = 0
     private var pairingBlockedUntil = 0L
-    private var pairingUsed = false
-    @Volatile private var pairedClientAddress: String? = null
+    private val phones = PairedPhones(service)
     @Volatile private var lastActivityAt = System.currentTimeMillis()
     private val requestHistory = ConcurrentHashMap<String, ArrayDeque<Long>>()
     private val clients = ThreadPoolExecutor(4, 4, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(8))
@@ -61,7 +58,10 @@ internal class PhoneRemoteServer(
                             continue
                         }
                         try {
-                            clients.execute { handle(client) }
+                            clients.execute {
+                                // Phones open spare connections that time out; that must not end the app.
+                                try { handle(client) } catch (_: Exception) { try { client.close() } catch (_: Exception) { } }
+                            }
                         } catch (_: RejectedExecutionException) {
                             client.close()
                         }
@@ -155,8 +155,7 @@ internal class PhoneRemoteServer(
                     catch (_: Exception) { "" }
                 if (acceptPairingCode(code)) {
                     lastActivityAt = System.currentTimeMillis()
-                    pairedClientAddress = client.inetAddress.hostAddress
-                    respond(client, 200, "OK", JSONObject().put("token", token).toString(), "application/json; charset=utf-8")
+                    respond(client, 200, "OK", JSONObject().put("token", phones.add()).toString(), "application/json; charset=utf-8")
                 } else {
                     respond(client, 403, "Forbidden", "{\"error\":\"Pairing code is incorrect or temporarily locked.\"}", "application/json; charset=utf-8")
                 }
@@ -178,9 +177,9 @@ internal class PhoneRemoteServer(
                     return
                 }
                 respond(client, 200, "OK", JSONObject().put("connected", service.openSubtitlesConnected()).toString(), "application/json; charset=utf-8")
-            } else if (method == "POST" && path in setOf("/api/opensubtitles/search", "/api/opensubtitles/download")) {
-                if (!allowRequest(client.inetAddress.hostAddress.orEmpty(), 12)) {
-                    respond(client, 429, "Too Many Requests", "OpenSubtitles request limit reached"); return
+            } else if (method == "POST" && path in setOf("/api/opensubtitles/search", "/api/opensubtitles/episodes", "/api/opensubtitles/download")) {
+                if (!allowRequest(client.inetAddress.hostAddress.orEmpty(), 30)) {
+                    respond(client, 429, "Too Many Requests", "{\"error\":\"Too many searches. Wait a minute.\"}", "application/json; charset=utf-8"); return
                 }
                 if (!isAuthorized(client, headers["x-remote-token"] ?: "")) {
                     respond(client, 403, "Forbidden", "{\"error\":\"forbidden\"}", "application/json")
@@ -188,8 +187,12 @@ internal class PhoneRemoteServer(
                 }
                 try {
                     val data = JSONObject(String(body, 0, read, Charsets.UTF_8))
-                    if (path.endsWith("/search")) {
-                        val results = service.remoteSearchOpenSubtitles(
+                    if (path.endsWith("/episodes")) {
+                        respond(client, 200, "OK", JSONObject().put("episodes", service.remoteEpisodes(data.optString("id"))).toString(), "application/json; charset=utf-8")
+                    } else if (path.endsWith("/search")) {
+                        val results = if (data.has("id")) service.remoteEpisodeSubtitles(
+                            data.optString("id"), data.optString("title"), data.optInt("season", -1), data.optInt("episode", -1), data.optString("language", "en")
+                        ) else service.remoteSearchOpenSubtitles(
                             data.optString("query"), data.optString("language", "en"), data.optString("type", "movie")
                         )
                         respond(client, 200, "OK", JSONObject().put("results", results).toString(), "application/json; charset=utf-8")
@@ -240,8 +243,8 @@ internal class PhoneRemoteServer(
         return origin.trim().trimEnd('/').equals("http://${host.trim()}", ignoreCase = true)
     }
 
-    private fun isAuthorized(client: Socket, supplied: String): Boolean {
-        val authorized = client.inetAddress.hostAddress == pairedClientAddress && constantTimeEquals(token, supplied)
+    private fun isAuthorized(@Suppress("UNUSED_PARAMETER") client: Socket, supplied: String): Boolean {
+        val authorized = phones.knows(supplied)
         if (authorized) lastActivityAt = System.currentTimeMillis()
         return authorized
     }
@@ -252,7 +255,8 @@ internal class PhoneRemoteServer(
         if (requestHistory.size > 64) requestHistory.entries.removeIf { (_, times) ->
             synchronized(times) { times.isEmpty() || now - times.last() > 60_000L }
         }
-        val times = requestHistory.computeIfAbsent(client) { ArrayDeque() }
+        // Each kind of request has its own count, so status checks do not use up the search limit.
+        val times = requestHistory.computeIfAbsent("$client/$limit") { ArrayDeque() }
         synchronized(times) {
             while (times.isNotEmpty() && now - times.first() >= 60_000L) times.removeFirst()
             if (times.size >= limit) return false
@@ -271,11 +275,10 @@ internal class PhoneRemoteServer(
     @Synchronized
     private fun acceptPairingCode(candidate: String): Boolean {
         val now = System.currentTimeMillis()
-        if (pairingUsed || now < pairingBlockedUntil) return false
+        if (now < pairingBlockedUntil) return false
         if (candidate.length == 8 && constantTimeEquals(pairingCode, candidate)) {
             failedPairAttempts = 0
             pairingBlockedUntil = 0L
-            pairingUsed = true
             return true
         }
         failedPairAttempts++
@@ -288,7 +291,7 @@ internal class PhoneRemoteServer(
 
     private fun respond(socket: Socket, code: Int, reason: String, body: String, type: String = "text/plain; charset=utf-8") {
         val bytes = body.toByteArray(Charsets.UTF_8)
-        val headers = "HTTP/1.1 $code $reason\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; connect-src 'self'; img-src 'self' https://*.opensubtitles.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'\r\n\r\n"
+        val headers = "HTTP/1.1 $code $reason\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; connect-src 'self'; img-src 'self' https://images.metahub.space; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'\r\n\r\n"
         socket.getOutputStream().apply { write(headers.toByteArray(Charsets.US_ASCII)); write(bytes); flush() }
     }
 }

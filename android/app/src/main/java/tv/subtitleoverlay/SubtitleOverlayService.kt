@@ -501,7 +501,7 @@ class SubtitleOverlayService : Service() {
             prefs.edit().putBoolean("phone_remote_enabled", running).putBoolean("phone_remote_running", running)
                 .putString("phone_remote_error", error.orEmpty()).apply {
                     if (!running) remove("phone_remote_pairing_code")
-                }
+                }.apply()
         }
         remoteServer = server
         prefs.edit().putString("phone_remote_pairing_code", server.pairingCode()).apply()
@@ -682,8 +682,7 @@ class SubtitleOverlayService : Service() {
         return String.format(Locale.ROOT, "%02d:%02d:%02d", total / 3600, (total % 3600) / 60, total % 60)
     }
 
-    internal fun openSubtitlesConnected(): Boolean = BuildConfig.OPENSUBTITLES_API_KEY.isNotBlank() &&
-        prefs.getString("opensubtitles_token", "").orEmpty().isNotBlank()
+    internal fun openSubtitlesConnected(): Boolean = true
 
     internal fun remoteConnectOpenSubtitles(username: String, password: String) {
         if (BuildConfig.OPENSUBTITLES_API_KEY.isBlank()) throw IOException("OpenSubtitles is not configured for this SubBeam build.")
@@ -697,10 +696,27 @@ class SubtitleOverlayService : Service() {
         if (!openSubtitlesConnected()) throw IOException("Connect an OpenSubtitles account in SubBeam on the TV first.")
         if (query.isBlank() || query.length > 180) throw IOException("Enter a title up to 180 characters.")
         if (!language.matches(Regex("^[a-z]{2}(?:-[a-z]{2})?$"))) throw IOException("Choose a valid subtitle language.")
-        if (type != "movie" && type != "episode") throw IOException("Choose Movie or TV show.")
+        if (type != "movie" && type != "episode" && type != "any") throw IOException("Choose Movie or TV show.")
         rememberRecentSearch(query.trim(), type, language)
         val base = prefs.getString("opensubtitles_base_url", "https://api.opensubtitles.com/api/v1").orEmpty()
         val results = openSubtitlesClient.search(base, query, language, type)
+        return groupsToJson(results)
+    }
+
+    internal fun remoteEpisodes(showId: String): JSONArray = JSONArray().also { array ->
+        openSubtitlesClient.episodes(showId).forEach {
+            array.put(JSONObject().put("season", it.season).put("episode", it.number).put("name", it.name))
+        }
+    }
+
+    internal fun remoteEpisodeSubtitles(showId: String, title: String, season: Int, episode: Int, language: String): JSONArray {
+        if (!language.matches(Regex("^[a-z]{2}(?:-[a-z]{2})?$"))) throw IOException("Choose a valid subtitle language.")
+        if (title.isBlank() || title.length > 180 || season < 0 || episode < 0) throw IOException("Choose an episode.")
+        rememberRecentSearch("$title S%02dE%02d".format(Locale.ROOT, season, episode), "episode", language)
+        return groupsToJson(listOf(openSubtitlesClient.episodeSubtitles(showId, title, season, episode, language)))
+    }
+
+    private fun groupsToJson(results: List<OpenSubtitleGroup>): JSONArray {
         return JSONArray().also { array ->
             results.forEach { group ->
                 val files = JSONArray().also { fileArray -> group.files.forEach { choice ->

@@ -6,6 +6,7 @@ import android.app.ProgressDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.BitmapFactory
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -68,6 +69,7 @@ class MainActivity : Activity() {
     private val openSubtitlesClient by lazy { OpenSubtitlesClient() }
     private val pickSrt = 41
     private var remoteProbeGeneration = 0
+    private var remoteStoppedByUser = false
     private val statusRefreshHandler = Handler(Looper.getMainLooper())
     private val statusRefresh = object : Runnable {
         override fun run() { refresh(); statusRefreshHandler.postDelayed(this, 1200L) }
@@ -112,6 +114,7 @@ class MainActivity : Activity() {
                 setPadding(0, 0, 0, dp(8))
             }
             card.addView(status, match())
+            card.addView(simpleButton("Search subtitles online") { openSubtitleSearch() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
             card.addView(simpleButton("Load SRT from TV storage") { chooseSrt() }, match())
         }
         section(root, "PERMISSIONS", "Set the permissions SubBeam needs.") { card ->
@@ -146,16 +149,23 @@ class MainActivity : Activity() {
                         .setPositiveButton("OK", null).show()
                 } else {
                     remoteProbeGeneration++
+                    remoteStoppedByUser = false
                     prefs.edit().putBoolean("phone_remote_enabled", true).apply()
                     command(SubtitleOverlayService.START_REMOTE)
                     remoteInfo.postDelayed({ refresh() }, 500)
                 }
             },
             "Stop phone remote" to {
+                remoteStoppedByUser = true
                 remoteProbeGeneration++
                 prefs.edit().putBoolean("phone_remote_enabled", false).putBoolean("phone_remote_running", false)
                     .remove("phone_remote_error").remove("phone_remote_pairing_code").apply()
                 command(SubtitleOverlayService.STOP_REMOTE)
+            },
+            "Forget all phones" to {
+                PairedPhones(this).forgetAll()
+                AlertDialog.Builder(this).setMessage("Done. Every phone must enter the code again.")
+                    .setPositiveButton("OK", null).show()
             }
         ).forEach { (label, action) -> card.addView(simpleButton(label) { action(); refresh() },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) }) }
@@ -543,35 +553,20 @@ class MainActivity : Activity() {
     }
 
     private fun openSubtitleSearch() {
-        if (BuildConfig.OPENSUBTITLES_API_KEY.isBlank()) {
-            showOpenSubtitlesError("OpenSubtitles search is unavailable until this app has its own API key.")
-            return
-        }
-        val token = prefs.getString("opensubtitles_token", "").orEmpty()
-        if (token.isBlank()) {
-            AlertDialog.Builder(this)
-                .setMessage("Connect your OpenSubtitles account before searching.")
-                .setPositiveButton("Connect") { _, _ -> configureOpenSubtitles() }
-                .setNegativeButton("Cancel", null).show()
-            return
-        }
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(8), dp(24), dp(8))
         }
         val title = EditText(this).apply {
-            hint = "Movie or show title"
+            hint = "Movie or show name"
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
             isFocusable = true
         }
         val languages = listOf(
-            "English" to "en", "Arabic" to "ar", "French" to "fr", "German" to "de",
-            "Hindi" to "hi", "Italian" to "it", "Japanese" to "ja", "Korean" to "ko",
-            "Persian" to "fa", "Portuguese" to "pt", "Russian" to "ru", "Spanish" to "es",
-            "Turkish" to "tr", "Ukrainian" to "uk"
+            "English" to "en", "Chinese (Simplified)" to "zh", "Chinese (Traditional)" to "zh-tw", "Malay" to "ms", "Indonesian" to "id", "Tamil" to "ta", "Thai" to "th", "Vietnamese" to "vi", "Filipino" to "tl", "Arabic" to "ar", "Bengali" to "bn", "Dutch" to "nl", "French" to "fr", "German" to "de", "Hindi" to "hi", "Italian" to "it", "Japanese" to "ja", "Korean" to "ko", "Persian" to "fa", "Polish" to "pl", "Portuguese" to "pt", "Russian" to "ru", "Spanish" to "es", "Turkish" to "tr", "Ukrainian" to "uk"
         )
-        val contentTypes = listOf("Movie" to "movie", "TV show" to "episode")
+        val contentTypes = listOf("Movie or TV show" to "any", "Movie" to "movie", "TV show" to "episode")
         val contentType = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_item, contentTypes.map { it.first }).also {
                 it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -588,7 +583,7 @@ class MainActivity : Activity() {
         form.addView(contentType, LinearLayout.LayoutParams(-1, dp(58)))
         form.addView(language, LinearLayout.LayoutParams(-1, dp(58)))
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Search OpenSubtitles")
+            .setTitle("Search subtitles")
             .setView(form)
             .setPositiveButton("Search", null)
             .setNegativeButton("Cancel", null)
@@ -611,7 +606,7 @@ class MainActivity : Activity() {
 
     private fun searchOpenSubtitles(query: String, language: String, type: String) {
         val base = prefs.getString("opensubtitles_base_url", "https://api.opensubtitles.com/api/v1").orEmpty()
-        val progress = showOpenSubtitlesProgress("Searching OpenSubtitles…")
+        val progress = showOpenSubtitlesProgress("Searching subtitles…")
         Thread {
             try {
                 val results = openSubtitlesClient.search(base, query, language, type)
@@ -620,7 +615,7 @@ class MainActivity : Activity() {
                     if (results.isEmpty()) {
                         showOpenSubtitlesError("No subtitles found. Try another title or language.")
                     } else {
-                        showOpenSubtitleGroups(results)
+                        showOpenSubtitleGroups(results, language)
                     }
                 }
             } catch (error: Exception) {
@@ -632,7 +627,37 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun showOpenSubtitleGroups(groups: List<OpenSubtitleGroup>) {
+    /** Season list, then episode list, then the files of that episode. */
+    private fun chooseEpisode(show: OpenSubtitleGroup, language: String) {
+        fun <T> load(text: String, work: () -> T, done: (T) -> Unit) {
+            val progress = showOpenSubtitlesProgress(text)
+            Thread {
+                val result = runCatching(work)
+                runOnUiThread {
+                    progress.dismiss()
+                    result.fold(done) { showOpenSubtitlesError(it.message ?: "Search failed.") }
+                }
+            }.start()
+        }
+        fun pickEpisode(episodes: List<OpenSubtitlesClient.Episode>) {
+            AlertDialog.Builder(this).setTitle("${show.title} · Season ${episodes[0].season}")
+                .setItems(episodes.map { "${it.number}.  ${it.name}" }.toTypedArray()) { _, index ->
+                    val item = episodes[index]
+                    load("Finding subtitles…", { openSubtitlesClient.episodeSubtitles(show.id, show.title, item.season, item.number, language) }) {
+                        showOpenSubtitleGroups(listOf(it), language, openFirst = true)
+                    }
+                }.setNegativeButton("Cancel", null).show()
+        }
+        load("Loading episodes…", { openSubtitlesClient.episodes(show.id).groupBy { it.season }.values.toList() }) { seasons ->
+            if (seasons.size == 1) pickEpisode(seasons[0])
+            else AlertDialog.Builder(this).setTitle(show.title)
+                .setItems(seasons.map { (if (it[0].season == 0) "Specials" else "Season ${it[0].season}") + "  ·  ${it.size} episodes" }.toTypedArray()) { _, index ->
+                    pickEpisode(seasons[index])
+                }.setNegativeButton("Cancel", null).show()
+        }
+    }
+
+    private fun showOpenSubtitleGroups(groups: List<OpenSubtitleGroup>, language: String, openFirst: Boolean = false) {
         lateinit var dialog: AlertDialog
         lateinit var showFiles: (OpenSubtitleGroup) -> Unit
         val header = TextView(this).apply {
@@ -659,7 +684,6 @@ class MainActivity : Activity() {
             isFillViewport = true
             addView(filesList)
         }
-        var highlightedTitlePosition = 0
         val grid = GridView(this).apply {
             numColumns = GridView.AUTO_FIT
             columnWidth = dp(168)
@@ -668,7 +692,12 @@ class MainActivity : Activity() {
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
             setPadding(dp(16), dp(10), dp(16), dp(12))
             isFocusable = true
-            isFocusableInTouchMode = true
+            // The grid keeps the focus and marks the chosen card, so OK on the remote opens it.
+            selector = ColorDrawable(Color.TRANSPARENT)
+            setOnItemClickListener { _, _, position, _ ->
+                val group = groups[position]
+                if (group.type == "show") { dialog.dismiss(); chooseEpisode(group, language) } else showFiles(group)
+            }
             adapter = object : BaseAdapter() {
                 override fun getCount() = groups.size
                 override fun getItem(position: Int) = groups[position]
@@ -678,10 +707,6 @@ class MainActivity : Activity() {
                     val card = LinearLayout(this@MainActivity).apply {
                         orientation = LinearLayout.VERTICAL
                         gravity = Gravity.CENTER_HORIZONTAL
-                        isFocusable = true
-                        isFocusableInTouchMode = true
-                        isClickable = true
-                        isSelected = position == highlightedTitlePosition
                         setPadding(dp(8), dp(8), dp(8), dp(9))
                         val normal = GradientDrawable().apply {
                             setColor(Color.rgb(34, 38, 45)); cornerRadius = dp(12).toFloat()
@@ -695,16 +720,6 @@ class MainActivity : Activity() {
                             addState(intArrayOf(android.R.attr.state_focused), focused)
                             addState(intArrayOf(android.R.attr.state_selected), focused)
                             addState(intArrayOf(), normal)
-                        }
-                        setOnFocusChangeListener { view, hasFocus ->
-                            if (hasFocus) {
-                                highlightedTitlePosition = position
-                                val siblings = view.parent as? android.view.ViewGroup
-                                for (index in 0 until (siblings?.childCount ?: 0)) {
-                                    siblings?.getChildAt(index)?.isSelected = false
-                                }
-                                view.isSelected = true
-                            }
                         }
                     }
                     val poster = FrameLayout(this@MainActivity).apply {
@@ -726,10 +741,9 @@ class MainActivity : Activity() {
                         maxLines = 2; setPadding(0, dp(7), 0, dp(2))
                     }, LinearLayout.LayoutParams(-1, -2))
                     card.addView(TextView(this@MainActivity).apply {
-                        text = "${group.files.size} subtitles · ${if (group.type == "movie") "Movie" else "TV show"}"
+                        text = if (group.type == "show") "TV show · choose episode" else "${group.files.size} subtitles · ${if (group.type == "movie") "Movie" else "TV show"}"
                         textSize = 12f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER
                     }, LinearLayout.LayoutParams(-1, -2))
-                    card.setOnClickListener { showFiles(group) }
                     loadOpenSubtitleCover(group.coverUrl, image, placeholder)
                     return card
                 }
@@ -743,7 +757,7 @@ class MainActivity : Activity() {
             filesList.removeAllViews()
             group.files.forEach { choice ->
                 val button = simpleButton(choice.displayName() + "\n" + choice.language.uppercase() +
-                    " · ${choice.downloads} downloads${if (choice.hearingImpaired) " · SDH" else ""}") {
+                    "") {
                     group.files.forEach { file -> filesList.findViewWithTag<View>("file-${file.fileId}")?.isEnabled = false }
                     message.text = "Downloading ${choice.fileName} to the TV…"
                     val title = group.title + if (group.year.isNotBlank()) " (${group.year})" else ""
@@ -774,7 +788,7 @@ class MainActivity : Activity() {
             header.text = "Choose a title · ${groups.size} found"
             message.text = "Select a title to view its subtitle files."
             grid.visibility = View.VISIBLE
-            grid.post { grid.getChildAt(0)?.requestFocus() }
+            grid.post { grid.requestFocus(); grid.setSelection(0) }
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -786,26 +800,22 @@ class MainActivity : Activity() {
             addView(grid, LinearLayout.LayoutParams(-1, dp(430)))
             addView(filesScroll, LinearLayout.LayoutParams(-1, dp(430)))
         }
-        dialog = AlertDialog.Builder(this).setTitle("OpenSubtitles search results")
+        dialog = AlertDialog.Builder(this).setTitle("Search results")
             .setView(content).setNegativeButton("Close", null).create()
         dialog.show()
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnKeyListener { _, keyCode, event ->
             if (grid.visibility == View.VISIBLE && event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-                grid.setSelection(highlightedTitlePosition)
-                grid.post {
-                    val childIndex = highlightedTitlePosition - grid.firstVisiblePosition
-                    grid.getChildAt(childIndex)?.requestFocus()
-                }
+                grid.requestFocus()
                 true
             } else false
         }
-        grid.post { grid.getChildAt(0)?.requestFocus() }
+        if (openFirst) showFiles(groups[0]) else grid.post { grid.requestFocus(); grid.setSelection(0) }
     }
 
     private fun loadOpenSubtitleCover(url: String, image: ImageView, placeholder: TextView) {
         val uri = try { Uri.parse(url) } catch (_: Exception) { return }
         val host = uri.host.orEmpty()
-        if (uri.scheme != "https" || !host.matches(Regex("s[0-9]+\\.opensubtitles\\.com"))) return
+        if (uri.scheme != "https" || host != "images.metahub.space") return
         image.tag = url
         Thread {
             var connection: HttpURLConnection? = null
@@ -1222,12 +1232,21 @@ class MainActivity : Activity() {
             if (granted) command(SubtitleOverlayService.AUTO_SYNC, 1L)
         }
         refresh(); verifyRemoteServer()
+        // A phone that paired before can connect as soon as SubBeam is open.
+        statusRefreshHandler.postDelayed({
+            if (!prefs.getBoolean("phone_remote_running", false) && Settings.canDrawOverlays(this) && PairedPhones(this).count() > 0 &&
+                !remoteStoppedByUser && !isFinishing) {
+                remoteProbeGeneration++
+                command(SubtitleOverlayService.START_REMOTE)
+            }
+        }, 1500L)
         statusRefreshHandler.removeCallbacks(statusRefresh)
         statusRefreshHandler.postDelayed(statusRefresh, 1200L)
     }
 
     override fun onPause() {
         statusRefreshHandler.removeCallbacks(statusRefresh)
+        statusRefreshHandler.removeCallbacksAndMessages(null)
         super.onPause()
     }
 
