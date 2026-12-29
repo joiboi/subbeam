@@ -228,9 +228,9 @@ class MainActivity : Activity() {
         verticalPositionInfo = settingLabel()
         card.addView(verticalPositionInfo, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
         verticalPositionSeek = SeekBar(this).apply {
-            max = 32
+            max = SubtitleOverlayService.MAX_BOTTOM_PERCENT - 3
             keyProgressIncrement = 1
-            progress = (prefs.getInt("subtitle_bottom_percent", 6).coerceIn(3, 35) - 3)
+            progress = (prefs.getInt("subtitle_bottom_percent", 6).coerceIn(3, SubtitleOverlayService.MAX_BOTTOM_PERCENT) - 3)
             isFocusable = true
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -458,7 +458,7 @@ class MainActivity : Activity() {
         if (::fontSizeInput.isInitialized && !fontSizeInput.hasFocus() && fontSizeInput.text.toString() != fontSize.toString()) {
             fontSizeInput.setText(fontSize.toString())
         }
-        val verticalPosition = prefs.getInt("subtitle_bottom_percent", 6).coerceIn(3, 35)
+        val verticalPosition = prefs.getInt("subtitle_bottom_percent", 6).coerceIn(3, SubtitleOverlayService.MAX_BOTTOM_PERCENT)
         if (::verticalPositionInfo.isInitialized) verticalPositionInfo.text = "Vertical position · $verticalPosition% from bottom"
         if (::verticalPositionSeek.isInitialized && verticalPositionSeek.progress != verticalPosition - 3) verticalPositionSeek.progress = verticalPosition - 3
         val backgroundPadding = prefs.getInt("background_padding_dp", 14).coerceIn(0, 36)

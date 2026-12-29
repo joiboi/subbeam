@@ -177,7 +177,7 @@ internal class PhoneRemoteServer(
                     return
                 }
                 respond(client, 200, "OK", JSONObject().put("connected", service.openSubtitlesConnected()).toString(), "application/json; charset=utf-8")
-            } else if (method == "POST" && path in setOf("/api/opensubtitles/search", "/api/opensubtitles/episodes", "/api/opensubtitles/download")) {
+            } else if (method == "POST" && path in setOf("/api/opensubtitles/search", "/api/opensubtitles/episodes", "/api/opensubtitles/download", "/api/opensubtitles/current")) {
                 if (!allowRequest(client.inetAddress.hostAddress.orEmpty(), 30)) {
                     respond(client, 429, "Too Many Requests", "{\"error\":\"Too many searches. Wait a minute.\"}", "application/json; charset=utf-8"); return
                 }
@@ -187,7 +187,9 @@ internal class PhoneRemoteServer(
                 }
                 try {
                     val data = JSONObject(String(body, 0, read, Charsets.UTF_8))
-                    if (path.endsWith("/episodes")) {
+                    if (path.endsWith("/current")) {
+                        respond(client, 200, "OK", NetflixWatchList.read(service).toString(), "application/json; charset=utf-8")
+                    } else if (path.endsWith("/episodes")) {
                         respond(client, 200, "OK", JSONObject().put("episodes", service.remoteEpisodes(data.optString("id"))).toString(), "application/json; charset=utf-8")
                     } else if (path.endsWith("/search")) {
                         val results = if (data.has("id")) service.remoteEpisodeSubtitles(

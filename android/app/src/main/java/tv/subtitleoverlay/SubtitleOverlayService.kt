@@ -37,6 +37,8 @@ import kotlin.math.abs
 
 class SubtitleOverlayService : Service() {
     companion object {
+        /** Highest place for the subtitle; leaves room for two lines under the top edge. */
+        const val MAX_BOTTOM_PERCENT = 80
         const val LOAD = "tv.subtitleoverlay.LOAD"
         const val PLAY = "tv.subtitleoverlay.PLAY"
         const val PAUSE = "tv.subtitleoverlay.PAUSE"
@@ -436,7 +438,7 @@ class SubtitleOverlayService : Service() {
             android.graphics.PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            y = (resources.displayMetrics.heightPixels * prefs.getInt("subtitle_bottom_percent", 6).coerceIn(3, 35) / 100)
+            y = (resources.displayMetrics.heightPixels * prefs.getInt("subtitle_bottom_percent", 6).coerceIn(3, MAX_BOTTOM_PERCENT) / 100)
             windowAnimations = 0
         }
         try {
@@ -483,7 +485,7 @@ class SubtitleOverlayService : Service() {
     }
 
     private fun setVerticalPosition(percentFromBottom: Int) {
-        val percent = percentFromBottom.coerceIn(3, 35)
+        val percent = percentFromBottom.coerceIn(3, MAX_BOTTOM_PERCENT)
         prefs.edit().putInt("subtitle_bottom_percent", percent).apply()
         overlayParams?.let { params ->
             params.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
@@ -678,7 +680,7 @@ class SubtitleOverlayService : Service() {
             .put("backgroundColorIndex", prefs.getInt("background_color_index", 0).coerceIn(BACKGROUND_COLORS.indices))
             .put("backgroundColorName", colorName(backgroundColor, BACKGROUND_COLORS, BACKGROUND_COLOR_NAMES))
             .put("previewEnabled", previewEnabled)
-            .put("verticalPosition", prefs.getInt("subtitle_bottom_percent", 6).coerceIn(3, 35))
+            .put("verticalPosition", prefs.getInt("subtitle_bottom_percent", 6).coerceIn(3, MAX_BOTTOM_PERCENT))
             .put("backgroundPadding", prefs.getInt("background_padding_dp", 14).coerceIn(0, 36))
             .put("presetIndex", prefs.getInt("appearance_preset_index", -1))
             .put("presetName", APPEARANCE_PRESETS.getOrNull(prefs.getInt("appearance_preset_index", -1))?.name ?: "Custom")
