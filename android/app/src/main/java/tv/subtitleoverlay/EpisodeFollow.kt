@@ -35,6 +35,13 @@ internal object ShowIds {
     }
 
     fun find(prefs: SharedPreferences, ref: EpisodeRef): String? = saved(prefs).optString(name(ref.show, ref.year)).ifBlank { null }
+
+    /** Id and year of a remembered show, when only one show with this name was used. */
+    fun findByName(prefs: SharedPreferences, show: String): Pair<String, String>? {
+        val ids = saved(prefs)
+        val key = ids.keys().asSequence().filter { it.substringBeforeLast('|') == show.lowercase() }.toList().singleOrNull() ?: return null
+        return ids.optString(key) to key.substringAfterLast('|')
+    }
 }
 
 /**

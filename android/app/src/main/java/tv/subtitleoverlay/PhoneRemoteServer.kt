@@ -221,7 +221,7 @@ internal class PhoneRemoteServer(
                 try {
                     val data = JSONObject(String(body, 0, read, Charsets.UTF_8))
                     val action = data.optString("action")
-                    val allowed = setOf("back1", "back5", "back10", "forward1", "forward5", "forward10", "pause", "reset", "captions", "show", "hide", "offset", "offsetSet", "syncReset", "fontSize", "fontSizeSet", "fontColor", "backgroundColor", "fontColorArgb", "backgroundColorArgb", "preset", "preview", "test", "positionSet", "paddingSet", "clockSet", "autoSyncToggle", "recentSubtitleLoad", "episodeNext", "episodePrevious", "autoNextToggle", "calibrationMark", "calibrationCancel", "calibrationApply")
+                    val allowed = setOf("back1", "back5", "back10", "forward1", "forward5", "forward10", "pause", "reset", "captions", "show", "hide", "offset", "offsetSet", "syncReset", "fontSize", "fontSizeSet", "fontColor", "backgroundColor", "fontColorArgb", "backgroundColorArgb", "preset", "preview", "test", "positionSet", "paddingSet", "clockSet", "autoSyncToggle", "recentSubtitleLoad", "episodeNext", "episodePrevious", "autoNextToggle", "followToggle", "calibrationMark", "calibrationCancel", "calibrationApply")
                     if (action !in allowed) throw IllegalArgumentException("unknown action")
                     command(action, data.optLong("amount", 0L))
                     respond(client, 200, "OK", "{\"ok\":true}", "application/json")

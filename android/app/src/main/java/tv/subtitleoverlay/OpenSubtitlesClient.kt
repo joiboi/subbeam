@@ -117,6 +117,24 @@ internal class OpenSubtitlesClient {
         .filter { it.name.equals(name, ignoreCase = true) }
         .let { shows -> shows.firstOrNull { year.isNotBlank() && it.year == year } ?: shows.singleOrNull() }?.id
 
+    private fun sameName(first: String, second: String): Boolean {
+        fun plain(name: String) = name.lowercase().replace("&", "and").filter { it.isLetterOrDigit() }
+        return plain(first).isNotEmpty() && plain(first) == plain(second)
+    }
+
+    /** Id and year of the only show with this name. */
+    fun findOnlyShow(name: String): Pair<String, String>? =
+        findTitles("series", name, 8).filter { sameName(it.name, name) }.singleOrNull()?.let { it.id to it.year }
+
+    /** Subtitle files for the only film with this name, or null when the name does not settle it. */
+    fun onlyMovieSubtitles(name: String, language: String): OpenSubtitleGroup? {
+        val movie = findTitles("movie", name, 8).filter { sameName(it.name, name) }.singleOrNull() ?: return null
+        val seen = SeenTitles()
+        return withFiles(movie, language, 0, 0, seen)
+            ?: throw if (seen.first == null) IOException("The subtitle server did not answer. Try again.")
+            else NoSubtitleException(seen.explain(name, language))
+    }
+
     private data class Title(val id: String, val name: String, val year: String, val isShow: Boolean)
 
     private inner class SeenTitles {

@@ -101,6 +101,10 @@ class SubtitleOverlayService : Service() {
     /** Goes up each time a subtitle is loaded, so a slow automatic step never replaces a newer choice. */
     private val subtitleLoads = AtomicInteger(0)
     @Volatile private var episodeMessage = ""
+    private val netflixFollower = NetflixFollower()
+    private val followCheckRunning = AtomicBoolean(false)
+    @Volatile private var followMessage = ""
+    private var lastFollowCheckAt = 0L
     private var subtitleBackgroundVisible: Boolean? = null
     private var connectionMessage: String? = null
     private val clearConnectionMessage = Runnable { connectionMessage = null; applySubtitleAppearance(); render() }
@@ -111,6 +115,10 @@ class SubtitleOverlayService : Service() {
             if (now - lastMediaSessionPollAt >= 600L) {
                 lastMediaSessionPollAt = now
                 syncFromMediaSession()
+            }
+            if (now - lastFollowCheckAt >= 4_000L) {
+                lastFollowCheckAt = now
+                followNetflixList()
             }
             if (playing) {
                 render()
@@ -262,6 +270,88 @@ class SubtitleOverlayService : Service() {
     }
 
     /** Loads the subtitle of the next or previous episode, in the same language. */
+    private fun followEnabled() = prefs.getBoolean("follow_netflix", true)
+
+    /** Loads the subtitle for the title in Netflix's Watch Next list whenever that title changes. */
+    private fun followNetflixList() {
+        if (!followEnabled() || !playing || mediaSyncApp != "Netflix" || episodeStepRunning.get()) return
+        if (!followCheckRunning.compareAndSet(false, true)) return
+        Thread {
+            try {
+                val listed = NetflixWatchList.current(this)
+                val query = listed.query()
+                val step = netflixFollower.check(query, prefs.getString("followed_title", null),
+                    prefs.getString("subtitle_title", "").orEmpty())
+                if (step == NetflixFollower.Step.NOTHING || !followEnabled()) return@Thread
+                // Auto next may be loading the same episode right now, so look again later.
+                if (!episodeStepRunning.compareAndSet(false, true)) return@Thread
+                try {
+                    prefs.edit().putString("followed_title", query).apply()
+                    if (step == NetflixFollower.Step.LOAD) loadListedTitle(listed)
+                } finally { episodeStepRunning.set(false) }
+            } catch (error: Exception) {
+                followMessage = error.message ?: "Could not read Netflix's list."
+            } finally { followCheckRunning.set(false) }
+        }.start()
+    }
+
+    private fun loadListedTitle(listed: WatchedTitle) {
+        val query = listed.query()
+        val language = prefs.getString("subtitle_language", "").orEmpty()
+        if (!language.matches(Regex("^[a-z]{2}(?:-[a-z]{2})?$"))) {
+            followMessage = "Load one subtitle by hand first, so SubBeam knows your language."
+            return
+        }
+        val loadsBefore = subtitleLoads.get()
+        // The words of the old title are wrong now, so show none until the new file is here.
+        cues = emptyList()
+        handler.post { render() }
+        followMessage = "Netflix lists $query. Finding its subtitle…"
+        for (attempt in 1..3) {
+            try {
+                val (group, title) = findListedTitle(listed, language)
+                if (subtitleLoads.get() != loadsBefore) return
+                loadFirstFile(group, title, language)
+                followMessage = "Loaded $title."
+                showBriefly("SubBeam · $query")
+                return
+            } catch (error: IOException) {
+                if (subtitleLoads.get() != loadsBefore) return
+                if (error is NoSubtitleException || attempt == 3) {
+                    moveToEpisodeWithoutFile(query)
+                    followMessage = error.message ?: "Could not load a subtitle for $query."
+                    showBriefly(followMessage)
+                    return
+                }
+                Thread.sleep(4_000L)
+            }
+        }
+    }
+
+    private fun findListedTitle(listed: WatchedTitle, language: String): Pair<OpenSubtitleGroup, String> {
+        val name = listed.title
+        if (listed.season == null || listed.episode == null) {
+            val group = openSubtitlesClient.onlyMovieSubtitles(name, language)
+                ?: throw NoSubtitleException("Not sure which film \"$name\" is. Search it by hand.")
+            return group to group.title + if (group.year.isBlank()) "" else " (${group.year})"
+        }
+        val (showId, year) = ShowIds.findByName(prefs, name) ?: openSubtitlesClient.findOnlyShow(name)
+            ?: throw NoSubtitleException("Not sure which show \"$name\" is. Search it by hand.")
+        val group = openSubtitlesClient.episodeSubtitles(showId, name, listed.season, listed.episode, language)
+        // The year of the group is blank here, so keep the one that was looked up.
+        ShowIds.remember(prefs, group.copy(year = year))
+        return group to EpisodeRef(name, listed.season, listed.episode, year).title(listed.season, listed.episode)
+    }
+
+    private fun loadFirstFile(group: OpenSubtitleGroup, title: String, language: String) {
+        var failure: IOException? = null
+        for (file in group.files.take(3)) {
+            try { remoteDownloadOpenSubtitle(file.fileId, title, language); return }
+            catch (error: IOException) { failure = error }
+        }
+        throw failure ?: IOException("Could not load that subtitle.")
+    }
+
     private fun stepEpisode(step: Int, automatic: Boolean) {
         val current = EpisodeRef.parse(prefs.getString("subtitle_title", "").orEmpty())
         val language = prefs.getString("subtitle_language", "").orEmpty()
@@ -308,16 +398,9 @@ class SubtitleOverlayService : Service() {
             throw error
         }
         if (subtitleLoads.get() != loadsBefore) return
-        var failure: IOException? = null
-        for (file in group.files.take(3)) {
-            try {
-                remoteDownloadOpenSubtitle(file.fileId, title, language)
-                episodeMessage = "Loaded $title."
-                if (automatic) showBriefly("SubBeam · S%02dE%02d".format(Locale.ROOT, target.season, target.number))
-                return
-            } catch (error: IOException) { failure = error }
-        }
-        throw failure ?: IOException("Could not load that episode.")
+        loadFirstFile(group, title, language)
+        episodeMessage = "Loaded $title."
+        if (automatic) showBriefly("SubBeam · S%02dE%02d".format(Locale.ROOT, target.season, target.number))
     }
 
     /** Keeps our place in the show, so the next step goes on from the episode that had no file. */
@@ -643,6 +726,11 @@ class SubtitleOverlayService : Service() {
             "recentSubtitleLoad" -> loadRecentSubtitle(amount.toInt())
             "episodeNext" -> stepEpisode(1, automatic = false)
             "episodePrevious" -> stepEpisode(-1, automatic = false)
+            "followToggle" -> {
+                // Turning it on starts from what is listed now, so nothing is replaced at once.
+                prefs.edit().putBoolean("follow_netflix", !followEnabled()).remove("followed_title").apply()
+                followMessage = ""
+            }
             "autoNextToggle" -> prefs.edit().putBoolean("auto_next_episode", !prefs.getBoolean("auto_next_episode", true)).apply()
             "calibrationMark" -> markCalibrationPoint()
             "calibrationCancel" -> clearCalibration("Calibration cleared.")
@@ -702,6 +790,8 @@ class SubtitleOverlayService : Service() {
             .put("recentSubtitleMessage", prefs.getString("recent_subtitle_message", "") ?: "")
             .put("episodeKnown", EpisodeRef.parse(prefs.getString("subtitle_title", "").orEmpty()) != null)
             .put("episodeMessage", episodeMessage)
+            .put("followNetflix", followEnabled())
+            .put("followMessage", followMessage)
             .put("episodeBusy", episodeStepRunning.get())
             .put("autoNext", prefs.getBoolean("auto_next_episode", true))
             .put("syncProfileSaved", hasSavedSubtitleSyncProfile())

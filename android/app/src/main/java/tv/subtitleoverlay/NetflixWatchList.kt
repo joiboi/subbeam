@@ -24,7 +24,7 @@ internal object NetflixWatchList {
 
     fun latest(titles: List<WatchedTitle>): WatchedTitle? = titles.filter { it.title.isNotBlank() }.maxByOrNull { it.savedAt }
 
-    fun read(context: Context): JSONObject {
+    fun current(context: Context): WatchedTitle {
         if (context.checkSelfPermission(PERMISSION) != PackageManager.PERMISSION_GRANTED) {
             throw IOException("SubBeam may not read the TV's Watch Next list yet.")
         }
@@ -42,7 +42,32 @@ internal object NetflixWatchList {
                 )
             }
         }
-        val found = latest(titles) ?: throw IOException("Netflix has not saved a show on this TV yet.")
+        return latest(titles) ?: throw IOException("Netflix has not saved a show on this TV yet.")
+    }
+
+    fun read(context: Context): JSONObject {
+        val found = current(context)
         return JSONObject().put("query", found.query()).put("isShow", found.season != null && found.episode != null)
+    }
+}
+
+/**
+ * Decides when a change in Netflix's list should load another subtitle. It acts only on a change, so a
+ * file picked by hand stays. A change must be seen twice, because Netflix rewrites the list in steps.
+ */
+internal class NetflixFollower {
+    enum class Step { NOTHING, REMEMBER, LOAD }
+    private var candidate: String? = null
+
+    fun check(listed: String, remembered: String?, loaded: String): Step {
+        if (listed == remembered) { candidate = null; return Step.NOTHING }
+        if (listed != candidate) { candidate = listed; return Step.NOTHING }
+        candidate = null
+        return if (remembered == null || sameTitle(listed, loaded)) Step.REMEMBER else Step.LOAD
+    }
+
+    companion object {
+        private fun plain(title: String) = title.trim().replace(Regex(" \\([^)]*\\)$"), "").lowercase()
+        fun sameTitle(first: String, second: String) = plain(first) == plain(second)
     }
 }
