@@ -1,0 +1,81 @@
+# What this fork changes
+
+This is a fork of [mustafakmal/subbeam](https://github.com/mustafakmal/subbeam) by Mustafa Akmal, starting from
+commit `b4f26c4`. The changes are on the `netflix-follow` branch. The license is still Apache 2.0 (see `LICENSE`).
+Please report problems with these features here, not to the original project.
+
+## New features
+
+| Feature | What it does |
+|---|---|
+| Search without an account | Finds titles with Stremio's public title search and loads files from its public OpenSubtitles add-on. No API key or login. |
+| Episode picker | Pick season and episode from a list, on the TV and on the phone page. |
+| More languages | Simplified and Traditional Chinese are separate. If a language has no file, SubBeam names the ones that do. |
+| Phones stay logged in | Each phone enters the code once. The TV keeps only a hash of the phone's key. |
+| Next and Previous episode | Loads the matching file in the same language and keeps the sync shift within a show. |
+| Auto next episode | Loads the next file when an episode ends, or when you go to the next one inside Netflix's player. |
+| Get show from Netflix | Fills the search box with the title Netflix listed last. − and + correct the episode. |
+| Follow Netflix by itself | Loads a new file when the title in that list changes. Can be switched off. |
+| Subtitle height | Click a drawn TV screen to place the line, from 3 to 80 percent from the bottom. |
+| Desktop layout | The phone page has two columns on wide screens. |
+
+## Fixes
+
+- A phone connection that sends nothing no longer crashes the app.
+- Status checks no longer use up the search limit. Before, searches were blocked after a few seconds.
+- The TV shows when the phone remote runs, with its address and code.
+- OK on the TV remote opens the marked title in the search results.
+
+## How it knows what Netflix plays
+
+Netflix gives other apps the playback time, but no title. SubBeam uses three clues:
+
+1. **End of an episode** (`EpisodeWatcher`): the file was played to near its end, then playback starts at zero.
+2. **Switch inside the player** (`EpisodeSkipWatcher`): playback stops and starts from zero within a few seconds.
+   A resumed episode jumps back to its old place instead.
+3. **Android TV's Watch Next row** (`NetflixWatchList`, `NetflixFollower`): Netflix writes title, season and
+   episode there, but only after a playback stops.
+
+### Extra permission
+
+Reading the Watch Next row needs a permission that SubBeam does not ask for on screen. Grant it once over ADB:
+
+```
+adb shell pm grant tv.subtitleoverlay android.permission.READ_TV_LISTINGS
+```
+
+Everything else works without it.
+
+## Limits
+
+- Subtitles come from OpenSubtitles, not from Netflix. They may need a sync shift.
+- After a switch inside the player, SubBeam always assumes the next episode.
+- A different show may need to be left and opened again before Netflix lists it.
+- Search depends on public servers run by others. They can change or stop.
+- `openSubtitlesConnected()` now always says yes. The old login code is still there, but search does not use it.
+
+## What was tested
+
+- Unit tests for the rules above: `EpisodeFollowTest`, `EpisodeSkipWatcherTest`, `NetflixFollowerTest`,
+  `NetflixWatchListTest`.
+- On a Chromecast with Google TV 4K (Android 14, Netflix 13.2.5): search, episode buttons, auto next at the end
+  of an episode, and reading the Watch Next row.
+- On a Sony Bravia (Android 9): search, download and the phone page.
+- **Not yet confirmed with real Netflix playback:** the switch inside the player, "Follow Netflix by itself", and
+  subtitles over Netflix on the Sony.
+
+## Files changed
+
+All under `android/app/`:
+
+| File | Change |
+|---|---|
+| `src/main/java/tv/subtitleoverlay/OpenSubtitlesClient.kt` | New search and download |
+| `src/main/java/tv/subtitleoverlay/SubtitleOverlayService.kt` | Episode steps, following Netflix, height range |
+| `src/main/java/tv/subtitleoverlay/PhoneRemoteServer.kt` | New requests, saved phones, crash and limit fixes |
+| `src/main/java/tv/subtitleoverlay/MainActivity.kt` | Episode picker, episode buttons, remote status |
+| `src/main/assets/phone_remote.html` | Search, episode controls, TV screen, desktop layout |
+| `src/main/AndroidManifest.xml` | `READ_TV_LISTINGS` permission |
+| `build.gradle.kts` | JUnit for tests |
+| `EpisodeFollow.kt`, `NetflixWatchList.kt`, `PairedPhones.kt` | New, in the same Java folder |
+| `src/test/java/tv/subtitleoverlay/` | New tests |
