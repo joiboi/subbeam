@@ -97,6 +97,9 @@ class SubtitleOverlayService : Service() {
     private var remoteServer: PhoneRemoteServer? = null
     private var previewEnabled = false
     private val episodeWatcher = EpisodeWatcher()
+    private val skipWatcher = EpisodeSkipWatcher()
+    /** Value of subtitleLoads when a skip was guessed, or -1. */
+    private var loadsAtSkip = -1
     private val episodeStepRunning = AtomicBoolean(false)
     /** Goes up each time a subtitle is loaded, so a slow automatic step never replaces a newer choice. */
     private val subtitleLoads = AtomicInteger(0)
@@ -220,6 +223,7 @@ class SubtitleOverlayService : Service() {
                     setOf(PlaybackState.STATE_PLAYING, PlaybackState.STATE_PAUSED)
             }
             if (controller == null) {
+                skipWatcher.observe(android.os.SystemClock.elapsedRealtime(), null, 0.0)
                 if (mediaSyncApp != null) freezeMediaSync()
                 return
             }
@@ -247,6 +251,18 @@ class SubtitleOverlayService : Service() {
             playing = state.state == PlaybackState.STATE_PLAYING
             if (playing && prefs.getBoolean("auto_next_episode", true) &&
                 episodeWatcher.observe(elapsedAtAnchor, cues.lastOrNull()?.end ?: 0.0)) stepEpisode(1, automatic = true)
+            if (app == "Netflix") when (skipWatcher.observe(now, elapsedAtAnchor, cues.lastOrNull()?.end ?: 0.0)) {
+                EpisodeSkipWatcher.Move.NEXT -> if (prefs.getBoolean("auto_next_episode", true)) {
+                    loadsAtSkip = subtitleLoads.get()
+                    stepEpisode(1, automatic = true)
+                }
+                EpisodeSkipWatcher.Move.UNDO -> {
+                    // Only undo the guess itself, never something loaded after it.
+                    if (loadsAtSkip >= 0 && subtitleLoads.get() - loadsAtSkip == 1) stepEpisode(-1, automatic = true)
+                    loadsAtSkip = -1
+                }
+                EpisodeSkipWatcher.Move.NONE -> Unit
+            }
             if (changed || now - lastPlaybackPersistAt >= 5_000L) persistPlaybackState(force = changed)
             if (changed || playing) render()
         } catch (_: SecurityException) {
@@ -258,6 +274,7 @@ class SubtitleOverlayService : Service() {
 
     private fun subtitleLoaded() {
         subtitleLoads.incrementAndGet()
+        skipWatcher.subtitleLoaded()
         episodeWatcher.reset()
         episodeMessage = ""
     }

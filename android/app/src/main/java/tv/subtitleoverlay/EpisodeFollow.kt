@@ -76,3 +76,52 @@ internal class EpisodeWatcher {
         return false
     }
 }
+
+/**
+ * Notices a jump to another episode from inside Netflix's player. Netflix then stops and plays again from
+ * zero within about a second. Leaving and coming back takes longer, or jumps to where the user left.
+ * A trailer after leaving can look the same, so the guess is taken back when the old place returns.
+ */
+internal class EpisodeSkipWatcher {
+    enum class Move { NONE, NEXT, UNDO }
+    private var last = 0.0
+    private var left = 0.0
+    private var stoppedAt: Long? = null
+    private var startedAt: Long? = null
+    private var quick = false
+    private var guessedFrom: Double? = null
+    private var guessedAt = 0L
+
+    /** Another subtitle was loaded, so a start that is still being watched needs no guess any more. */
+    @Synchronized
+    fun subtitleLoaded() { startedAt = null }
+
+    /** [position] is null while Netflix has nothing playing or paused. */
+    @Synchronized
+    fun observe(now: Long, position: Double?, subtitleEnd: Double): Move {
+        if (position == null) {
+            if (stoppedAt == null) { stoppedAt = now; if (startedAt == null) left = last }
+            startedAt = null
+            return Move.NONE
+        }
+        stoppedAt?.let { quick = now - it <= 4_000L; startedAt = now; stoppedAt = null }
+        val began = startedAt
+        if (began == null) {
+            last = position
+            if (guessedFrom != null && now - guessedAt > 120_000L) guessedFrom = null
+            return Move.NONE
+        }
+        if (position > 30.0) {
+            val back = guessedFrom?.let { kotlin.math.abs(position - it) <= 20.0 } == true
+            startedAt = null; last = position; guessedFrom = null
+            return if (back) Move.UNDO else Move.NONE
+        }
+        // A resumed episode reports zero for a moment too, so wait before deciding.
+        if (now - began < 4_000L) return Move.NONE
+        startedAt = null; last = position
+        // Close to the end EpisodeWatcher decides.
+        if (!quick || left < 60.0 || (subtitleEnd >= 240.0 && left >= subtitleEnd * 0.85)) return Move.NONE
+        guessedFrom = left; guessedAt = now
+        return Move.NEXT
+    }
+}
