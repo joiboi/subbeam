@@ -4,6 +4,12 @@ This is a fork of [mustafakmal/subbeam](https://github.com/mustafakmal/subbeam) 
 commit `b4f26c4`. The changes are on the `netflix-follow` branch. The license is still Apache 2.0 (see `LICENSE`).
 Please report problems with these features here, not to the original project.
 
+## AI was used
+
+The changes in this fork were written with AI. Claude Code, by Anthropic, wrote the code, the tests and this page.
+joiboi chose the features and tried them on real TVs. The original SubBeam is Mustafa Akmal's work, and this note
+says nothing about how that was made. No other person has reviewed the changed code, so read it before you rely on it.
+
 ## New features
 
 | Feature | What it does |

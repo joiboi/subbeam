@@ -1,6 +1,7 @@
 # SubBeam
 
 > This is a changed copy of [mustafakmal/subbeam](https://github.com/mustafakmal/subbeam). See [what this fork changes](FORK_CHANGES.md).
+> The changes in this fork were made with AI: Claude Code (Anthropic) wrote the code, directed and tried out by joiboi.
 
 SubBeam is an Android TV app that displays synchronized SRT subtitles over video playing in another app. It does not play or provide video. A phone on the same home Wi-Fi network can control subtitle timing, visibility, and appearance.
 
