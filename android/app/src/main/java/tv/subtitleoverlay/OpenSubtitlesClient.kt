@@ -40,6 +40,8 @@ internal data class OpenSubtitleGroup(
         append(if (type == "show") " · choose episode" else " · ${files.size} subtitles")
     }
 }
+/** The episode exists, but has no file in the wanted language. */
+internal class NoSubtitleException(message: String) : IOException(message)
 internal data class DownloadedOpenSubtitle(val fileName: String, val bytes: ByteArray)
 
 /** Small client for OpenSubtitles.com's REST API. */
@@ -106,8 +108,14 @@ internal class OpenSubtitlesClient {
         checkId(showId)
         val seen = SeenTitles()
         return withFiles(Title(showId, title, "", true), language, season, episode, seen)
-            ?: throw IOException(seen.explain(title, language))
+            ?: throw if (seen.first == null) IOException("The subtitle server did not answer. Try again.")
+            else NoSubtitleException(seen.explain(title, language))
     }
+
+    /** The id of a show with exactly this name, for subtitles loaded before ids were remembered. */
+    fun findShowId(name: String, year: String): String? = findTitles("series", name, 8)
+        .filter { it.name.equals(name, ignoreCase = true) }
+        .let { shows -> shows.firstOrNull { year.isNotBlank() && it.year == year } ?: shows.singleOrNull() }?.id
 
     private data class Title(val id: String, val name: String, val year: String, val isShow: Boolean)
 

@@ -31,6 +31,8 @@ import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 
 class SubtitleOverlayService : Service() {
@@ -57,6 +59,7 @@ class SubtitleOverlayService : Service() {
         const val SET_BACKGROUND_PADDING = "tv.subtitleoverlay.SET_BACKGROUND_PADDING"
         const val SET_CLOCK = "tv.subtitleoverlay.SET_CLOCK"
         const val AUTO_SYNC = "tv.subtitleoverlay.AUTO_SYNC"
+        const val STEP_EPISODE = "tv.subtitleoverlay.STEP_EPISODE"
         val FONT_COLOR_NAMES = arrayOf("White", "Yellow", "Cyan", "Lime", "Pink")
         val FONT_COLORS = intArrayOf(Color.WHITE, Color.rgb(255, 241, 118), Color.rgb(128, 222, 234), Color.rgb(194, 242, 118), Color.rgb(255, 128, 171))
         val BACKGROUND_COLOR_NAMES = arrayOf("Transparent", "Black", "Charcoal", "Navy", "Brown")
@@ -91,6 +94,11 @@ class SubtitleOverlayService : Service() {
     private var lastMediaSessionPollAt = 0L
     private var remoteServer: PhoneRemoteServer? = null
     private var previewEnabled = false
+    private val episodeWatcher = EpisodeWatcher()
+    private val episodeStepRunning = AtomicBoolean(false)
+    /** Goes up each time a subtitle is loaded, so a slow automatic step never replaces a newer choice. */
+    private val subtitleLoads = AtomicInteger(0)
+    @Volatile private var episodeMessage = ""
     private var subtitleBackgroundVisible: Boolean? = null
     private var connectionMessage: String? = null
     private val clearConnectionMessage = Runnable { connectionMessage = null; applySubtitleAppearance(); render() }
@@ -128,6 +136,7 @@ class SubtitleOverlayService : Service() {
         when (intent?.action) {
             LOAD -> {
                 loadCues()
+                subtitleLoaded()
                 elapsedAtAnchor = prefs.getLong("subtitle_clock_ms", 0L).coerceIn(0L, 172_800_000L) / 1000.0
                 offset = prefs.getLong("subtitle_sync_offset_ms", 0L).coerceIn(-60_000L, 60_000L) / 1000.0
                 restoreSubtitleSyncProfile()
@@ -164,6 +173,7 @@ class SubtitleOverlayService : Service() {
             PREVIEW -> togglePreview()
             SET_VERTICAL_POSITION -> setVerticalPosition(intent.getLongExtra("amount", 6L).toInt())
             SET_BACKGROUND_PADDING -> setBackgroundPadding(intent.getLongExtra("amount", 11L).toInt())
+            STEP_EPISODE -> stepEpisode(if (intent.getLongExtra("amount", 1L) < 0L) -1 else 1, automatic = false)
             SET_CLOCK -> setClock(intent.getLongExtra("amount", 0L))
             AUTO_SYNC -> {
                 val enabled = intent.getLongExtra("amount", 0L) != 0L
@@ -225,6 +235,8 @@ class SubtitleOverlayService : Service() {
             elapsedAtAnchor = positionMs / 1000.0
             anchorTime = now
             playing = state.state == PlaybackState.STATE_PLAYING
+            if (playing && prefs.getBoolean("auto_next_episode", true) &&
+                episodeWatcher.observe(elapsedAtAnchor, cues.lastOrNull()?.end ?: 0.0)) stepEpisode(1, automatic = true)
             if (changed || now - lastPlaybackPersistAt >= 5_000L) persistPlaybackState(force = changed)
             if (changed || playing) render()
         } catch (_: SecurityException) {
@@ -232,6 +244,87 @@ class SubtitleOverlayService : Service() {
         } catch (_: IllegalStateException) {
             // Ignore brief system service interruptions when switching apps.
         }
+    }
+
+    private fun subtitleLoaded() {
+        subtitleLoads.incrementAndGet()
+        episodeWatcher.reset()
+        episodeMessage = ""
+    }
+
+    private fun showBriefly(text: String) = handler.post {
+        connectionMessage = text
+        ensureOverlay(); applySubtitleAppearance(); render()
+        handler.removeCallbacks(clearConnectionMessage)
+        handler.postDelayed(clearConnectionMessage, 3_000L)
+    }
+
+    /** Loads the subtitle of the next or previous episode, in the same language. */
+    private fun stepEpisode(step: Int, automatic: Boolean) {
+        val current = EpisodeRef.parse(prefs.getString("subtitle_title", "").orEmpty())
+        val language = prefs.getString("subtitle_language", "").orEmpty()
+        if (current == null || !language.matches(Regex("^[a-z]{2}(?:-[a-z]{2})?$"))) {
+            if (!automatic) episodeMessage = "Search the show once and pick an episode first."
+            return
+        }
+        if (!episodeStepRunning.compareAndSet(false, true)) return
+        val loadsBefore = subtitleLoads.get()
+        // The old episode's words are wrong now, so show none until the new file is here.
+        if (automatic) { cues = emptyList(); render() }
+        episodeMessage = if (step > 0) "Finding the next episode…" else "Finding the previous episode…"
+        Thread {
+            try {
+                for (attempt in 1..3) {
+                    try { loadEpisode(current, step, language, automatic, loadsBefore); break }
+                    catch (error: IOException) {
+                        if (error is NoSubtitleException || !automatic || attempt == 3) throw error
+                        Thread.sleep(4_000L)
+                    }
+                }
+            } catch (error: Exception) {
+                if (subtitleLoads.get() == loadsBefore) {
+                    episodeMessage = error.message ?: "Could not load that episode."
+                    if (automatic) showBriefly(episodeMessage)
+                }
+            } finally { episodeStepRunning.set(false) }
+        }.start()
+    }
+
+    private fun loadEpisode(current: EpisodeRef, step: Int, language: String, automatic: Boolean, loadsBefore: Int) {
+        val showId = ShowIds.find(prefs, current) ?: openSubtitlesClient.findShowId(current.show, current.year)
+            ?: throw NoSubtitleException("Search the show once and pick an episode first.")
+        val episodes = openSubtitlesClient.episodes(showId).filter { (it.season == 0) == (current.season == 0) }
+        val here = episodes.indexOfFirst { it.season == current.season && it.number == current.number }
+        if (here < 0) throw NoSubtitleException("This episode is not in the show's list. Search it by hand.")
+        val target = episodes.getOrNull(here + step)
+            ?: throw NoSubtitleException(if (step > 0) "That was the last episode in the list." else "That was the first episode.")
+        val title = current.title(target.season, target.number)
+        val group = try {
+            openSubtitlesClient.episodeSubtitles(showId, current.show, target.season, target.number, language)
+        } catch (error: NoSubtitleException) {
+            if (subtitleLoads.get() == loadsBefore) moveToEpisodeWithoutFile(title)
+            throw error
+        }
+        if (subtitleLoads.get() != loadsBefore) return
+        var failure: IOException? = null
+        for (file in group.files.take(3)) {
+            try {
+                remoteDownloadOpenSubtitle(file.fileId, title, language)
+                episodeMessage = "Loaded $title."
+                if (automatic) showBriefly("SubBeam · S%02dE%02d".format(Locale.ROOT, target.season, target.number))
+                return
+            } catch (error: IOException) { failure = error }
+        }
+        throw failure ?: IOException("Could not load that episode.")
+    }
+
+    /** Keeps our place in the show, so the next step goes on from the episode that had no file. */
+    private fun moveToEpisodeWithoutFile(title: String) {
+        activeSyncProfileKey = null
+        cues = emptyList()
+        episodeWatcher.reset()
+        prefs.edit().putString("cues", "[]").putString("filename", "").putString("subtitle_title", title).apply()
+        handler.post { render() }
     }
 
     private fun setClock(seconds: Long) {
@@ -546,6 +639,9 @@ class SubtitleOverlayService : Service() {
                 }
             }
             "recentSubtitleLoad" -> loadRecentSubtitle(amount.toInt())
+            "episodeNext" -> stepEpisode(1, automatic = false)
+            "episodePrevious" -> stepEpisode(-1, automatic = false)
+            "autoNextToggle" -> prefs.edit().putBoolean("auto_next_episode", !prefs.getBoolean("auto_next_episode", true)).apply()
             "calibrationMark" -> markCalibrationPoint()
             "calibrationCancel" -> clearCalibration("Calibration cleared.")
             "calibrationApply" -> applyCalibrationCandidate(amount.toInt())
@@ -602,6 +698,10 @@ class SubtitleOverlayService : Service() {
             .put("recentSearches", readJsonArray("recent_subtitle_searches"))
             .put("recentDownloads", readJsonArray("recent_subtitle_downloads"))
             .put("recentSubtitleMessage", prefs.getString("recent_subtitle_message", "") ?: "")
+            .put("episodeKnown", EpisodeRef.parse(prefs.getString("subtitle_title", "").orEmpty()) != null)
+            .put("episodeMessage", episodeMessage)
+            .put("episodeBusy", episodeStepRunning.get())
+            .put("autoNext", prefs.getBoolean("auto_next_episode", true))
             .put("syncProfileSaved", hasSavedSubtitleSyncProfile())
             .put("calibrationMarked", prefs.getBoolean("calibration_marked", false))
             .put("calibrationPlaybackTime", prefs.getLong("calibration_playback_ms", 0L) / 1000.0)
@@ -719,6 +819,7 @@ class SubtitleOverlayService : Service() {
     private fun groupsToJson(results: List<OpenSubtitleGroup>): JSONArray {
         return JSONArray().also { array ->
             results.forEach { group ->
+                ShowIds.remember(prefs, group)
                 val files = JSONArray().also { fileArray -> group.files.forEach { choice ->
                     fileArray.put(JSONObject()
                         .put("fileId", choice.fileId)
@@ -748,21 +849,24 @@ class SubtitleOverlayService : Service() {
         val folder = File(filesDir, "subtitles").apply { mkdirs() }
         val file = File(folder, safeName)
         file.writeBytes(downloaded.bytes)
+        // Files of one show mostly need the same shift, so a new episode starts with the last one.
+        val startOffset = if (EpisodeRef.sameShow(prefs.getString("subtitle_title", "").orEmpty(), subtitleTitle)) offset else 0.0
         val serialized = JSONArray().also { array ->
             parsed.forEach { cue -> array.put(JSONObject().put("start", cue.start).put("end", cue.end).put("text", cue.text)) }
         }
         prefs.edit().putString("cues", serialized.toString()).putString("filename", safeName)
             .putString("subtitle_title", subtitleTitle.ifBlank { safeName.substringBeforeLast('.', safeName) })
             .putString("subtitle_language", subtitleLanguage.ifBlank { "Unknown" })
-            .putLong("subtitle_clock_ms", 0L).putLong("subtitle_sync_offset_ms", 0L)
+            .putLong("subtitle_clock_ms", 0L).putLong("subtitle_sync_offset_ms", (startOffset * 1000.0).toLong())
             .putString("downloaded_subtitle_path", file.absolutePath).apply()
         rememberRecentDownload(safeName, subtitleTitle, subtitleLanguage)
         prefs.edit().putString("recent_subtitle_message", "Downloaded and loaded $safeName.").apply()
         clearCalibration("Subtitle loaded. You can calibrate again when needed.")
         cues = parsed
         activeSyncProfileKey = fingerprintCues(parsed)
-        offset = 0.0
+        offset = startOffset
         restoreSubtitleSyncProfile()
+        subtitleLoaded()
         if (!prefs.getBoolean("media_sync_enabled", false)) {
             elapsedAtAnchor = 0.0
             anchorTime = android.os.SystemClock.elapsedRealtime()
@@ -803,6 +907,7 @@ class SubtitleOverlayService : Service() {
                 .putString("downloaded_subtitle_path", file.absolutePath)
                 .putLong("subtitle_sync_offset_ms", 0L).apply()
             restoreSubtitleSyncProfile()
+            subtitleLoaded()
             clearCalibration("Subtitle loaded. You can calibrate again when needed.")
             prefs.edit().putString("recent_subtitle_message", "Loaded ${item.optString("title", fileName)} from TV storage.").apply()
             handler.post { ensureOverlay(); render() }

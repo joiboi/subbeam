@@ -115,6 +115,8 @@ class MainActivity : Activity() {
             }
             card.addView(status, match())
             card.addView(simpleButton("Search subtitles online") { openSubtitleSearch() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+            card.addView(simpleButton("Next episode") { command(SubtitleOverlayService.STEP_EPISODE, 1L) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+            card.addView(simpleButton("Previous episode") { command(SubtitleOverlayService.STEP_EPISODE, -1L) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
             card.addView(simpleButton("Load SRT from TV storage") { chooseSrt() }, match())
         }
         section(root, "PERMISSIONS", "Set the permissions SubBeam needs.") { card ->
@@ -761,6 +763,7 @@ class MainActivity : Activity() {
                     group.files.forEach { file -> filesList.findViewWithTag<View>("file-${file.fileId}")?.isEnabled = false }
                     message.text = "Downloading ${choice.fileName} to the TV…"
                     val title = group.title + if (group.year.isNotBlank()) " (${group.year})" else ""
+                    ShowIds.remember(prefs, group)
                     downloadOpenSubtitle(choice, title, choice.language) { success, result ->
                         if (success) {
                             dialog.dismiss()
@@ -865,6 +868,8 @@ class MainActivity : Activity() {
                 val folder = File(filesDir, "subtitles").apply { mkdirs() }
                 val localFile = File(folder, safeName)
                 localFile.writeBytes(downloaded.bytes)
+                val startOffset = if (EpisodeRef.sameShow(prefs.getString("subtitle_title", "").orEmpty(), subtitleTitle))
+                    prefs.getLong("subtitle_sync_offset_ms", 0L) else 0L
                 val json = JSONArray()
                 cues.forEach { cue -> json.put(JSONObject().put("start", cue.start).put("end", cue.end).put("text", cue.text)) }
                 prefs.edit()
@@ -873,7 +878,7 @@ class MainActivity : Activity() {
                     .putString("subtitle_title", subtitleTitle)
                     .putString("subtitle_language", subtitleLanguage)
                     .putLong("subtitle_clock_ms", 0L)
-                    .putLong("subtitle_sync_offset_ms", 0L)
+                    .putLong("subtitle_sync_offset_ms", startOffset)
                     .putString("downloaded_subtitle_path", localFile.absolutePath)
                     .apply()
                 val oldRecent = try { JSONArray(prefs.getString("recent_subtitle_downloads", "[]")) } catch (_: Exception) { JSONArray() }
