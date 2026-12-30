@@ -34,6 +34,8 @@ says nothing about how that was made. No other person has reviewed the changed c
 - Status checks no longer use up the search limit. Before, searches were blocked after a few seconds.
 - The TV shows when the phone remote runs, with its address and code.
 - OK on the TV remote opens the marked title in the search results.
+- Codes such as `&lrm;`, `&amp;` and `{\an8}` no longer show up in the subtitle text. A file that was loaded before this
+  fix must be loaded once more.
 
 ## How it knows what Netflix plays
 
@@ -70,7 +72,7 @@ Everything else works without it.
 ## What was tested
 
 - Unit tests for the rules above: `EpisodeFollowTest`, `EpisodeSkipWatcherTest`, `NetflixFollowerTest`,
-  `NetflixWatchListTest`, `SubtitleLinesTest`.
+  `NetflixWatchListTest`, `SubtitleLinesTest`, `SrtParserTest`.
 - The page with four tabs: against a fake TV at phone, tablet and computer sizes. It is installed on the Sony Bravia.
 - On a Chromecast with Google TV 4K (Android 14, Netflix 13.2.5): search, episode buttons, auto next at the end
   of an episode, and reading the Watch Next row.
@@ -89,6 +91,7 @@ All under `android/app/`:
 | `src/main/java/tv/subtitleoverlay/PhoneRemoteServer.kt` | New requests, saved phones, crash and limit fixes |
 | `src/main/java/tv/subtitleoverlay/MainActivity.kt` | Episode picker, episode buttons, remote status |
 | `src/main/assets/phone_remote.html` | New page: four tabs, tap to sync, show picture |
+| `src/main/java/tv/subtitleoverlay/SrtParser.kt` | Cleans codes out of the text |
 | `src/main/AndroidManifest.xml` | `READ_TV_LISTINGS` permission |
 | `build.gradle.kts` | JUnit for tests |
 | `EpisodeFollow.kt`, `NetflixWatchList.kt`, `PairedPhones.kt`, `SubtitleLines.kt` | New, in the same Java folder |
