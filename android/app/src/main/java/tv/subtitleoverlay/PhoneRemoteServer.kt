@@ -168,6 +168,15 @@ internal class PhoneRemoteServer(
                     return
                 }
                 respond(client, 200, "OK", service.remoteStatus().toString(), "application/json; charset=utf-8")
+            } else if (method == "GET" && path == "/api/lines") {
+                if (!allowRequest(client.inetAddress.hostAddress.orEmpty(), 60)) {
+                    respond(client, 429, "Too Many Requests", "too many requests"); return
+                }
+                if (!isAuthorized(client, headers["x-remote-token"] ?: "")) {
+                    respond(client, 403, "Forbidden", "{\"error\":\"forbidden\"}", "application/json")
+                    return
+                }
+                respond(client, 200, "OK", service.remoteLines().toString(), "application/json; charset=utf-8")
             } else if (method == "GET" && path == "/api/opensubtitles/status") {
                 if (!allowRequest(client.inetAddress.hostAddress.orEmpty(), 180)) {
                     respond(client, 429, "Too Many Requests", "too many requests"); return
@@ -221,7 +230,7 @@ internal class PhoneRemoteServer(
                 try {
                     val data = JSONObject(String(body, 0, read, Charsets.UTF_8))
                     val action = data.optString("action")
-                    val allowed = setOf("back1", "back5", "back10", "forward1", "forward5", "forward10", "pause", "reset", "captions", "show", "hide", "offset", "offsetSet", "syncReset", "fontSize", "fontSizeSet", "fontColor", "backgroundColor", "fontColorArgb", "backgroundColorArgb", "preset", "preview", "test", "positionSet", "paddingSet", "clockSet", "autoSyncToggle", "recentSubtitleLoad", "episodeNext", "episodePrevious", "autoNextToggle", "followToggle", "calibrationMark", "calibrationCancel", "calibrationApply")
+                    val allowed = setOf("back1", "back5", "back10", "forward1", "forward5", "forward10", "pause", "reset", "captions", "show", "hide", "offset", "offsetSet", "syncReset", "fontSize", "fontSizeSet", "fontColor", "backgroundColor", "fontColorArgb", "backgroundColorArgb", "preset", "preview", "test", "positionSet", "paddingSet", "clockSet", "autoSyncToggle", "recentSubtitleLoad", "episodeNext", "episodePrevious", "autoNextToggle", "followToggle", "calibrationMark", "calibrationCancel", "calibrationApply", "syncToLine")
                     if (action !in allowed) throw IllegalArgumentException("unknown action")
                     command(action, data.optLong("amount", 0L))
                     respond(client, 200, "OK", "{\"ok\":true}", "application/json")

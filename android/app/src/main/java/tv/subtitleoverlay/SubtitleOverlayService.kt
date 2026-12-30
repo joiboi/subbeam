@@ -34,6 +34,7 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
+import kotlin.math.roundToLong
 
 class SubtitleOverlayService : Service() {
     companion object {
@@ -752,6 +753,7 @@ class SubtitleOverlayService : Service() {
             "calibrationMark" -> markCalibrationPoint()
             "calibrationCancel" -> clearCalibration("Calibration cleared.")
             "calibrationApply" -> applyCalibrationCandidate(amount.toInt())
+            "syncToLine" -> syncToLine(amount)
         }
     }
 
@@ -779,6 +781,7 @@ class SubtitleOverlayService : Service() {
             .put("subtitleLanguage", prefs.getString("subtitle_language", "") ?: "")
             .put("duration", cues.maxOfOrNull { it.end } ?: 0.0)
             .put("loaded", cues.isNotEmpty())
+            .put("linesId", linesId(cues))
             .put("fontSize", prefs.getInt("font_size", 28).coerceIn(18, 56))
             .put("fontColorIndex", prefs.getInt("font_color_index", 0).coerceIn(FONT_COLORS.indices))
             .put("fontColorName", colorName(fontColor, FONT_COLORS, FONT_COLOR_NAMES))
@@ -816,6 +819,28 @@ class SubtitleOverlayService : Service() {
             .put("calibrationPlaybackTime", prefs.getLong("calibration_playback_ms", 0L) / 1000.0)
             .put("calibrationCandidates", readJsonArray("calibration_candidates"))
             .put("calibrationMessage", prefs.getString("calibration_message", "") ?: "")
+    }
+
+    /** Changes whenever another file is loaded, so the page knows when to ask for the lines again. */
+    private fun linesId(items: List<Cue>) = "${System.identityHashCode(items)}-${items.size}"
+
+    internal fun remoteLines(): JSONObject {
+        val items = cues
+        val lines = JSONArray().also { array ->
+            items.forEach { array.put(JSONArray().put((it.start * 1000.0).roundToLong()).put(it.text)) }
+        }
+        return JSONObject().put("id", linesId(items)).put("lines", lines)
+    }
+
+    /** The user hears the line that starts at [startMs] now, or heard it when they pressed Mark. */
+    private fun syncToLine(startMs: Long) {
+        val marked = prefs.getBoolean("calibration_marked", false)
+        val heardAt = if (marked) prefs.getLong("calibration_playback_ms", 0L) / 1000.0 else currentTime()
+        val shift = SubtitleLines.shiftFor(heardAt, cues.map { it.start }, startMs) ?: return
+        offset = shift
+        persistPlaybackState(force = true)
+        clearCalibration("Timing set from a line.")
+        render()
     }
 
     private fun readJsonArray(key: String): JSONArray = try {

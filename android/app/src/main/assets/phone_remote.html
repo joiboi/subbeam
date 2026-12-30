@@ -1,104 +1,537 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#111318"><title>SubBeam Remote</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111318">
+<title>SubBeam Remote</title>
 <style>
-:root{color-scheme:dark;--bg:#111318;--card:#1c2028;--line:#343a44;--lime:#c2f276;--muted:#a9afb9}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f5f7;font:16px system-ui,-apple-system,sans-serif}main{max-width:560px;margin:auto;padding:20px 16px 40px}.brand{color:var(--lime);font-size:12px;font-weight:800;letter-spacing:.12em}h1{font-size:25px;margin:6px 0 18px}.title-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.title-row h1{margin:6px 0 18px}.eye-toggle{width:44px;height:44px;min-height:44px;display:grid;place-items:center;padding:0;border-radius:12px;background:#303640;color:#f4f5f7}.eye-toggle svg{width:22px;height:22px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}.eye-toggle.is-hidden{color:var(--muted);background:#252a33}.status{padding:16px;background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:16px}.time{font-size:34px;font-variant-numeric:tabular-nums;font-weight:750;letter-spacing:.03em}.state{color:var(--muted);font-size:14px;margin-top:4px}.subtitle-status{margin-top:9px;padding:9px 11px;border-radius:10px;background:#252a33;font-size:13px;font-weight:800}.subtitle-status.loaded{color:var(--lime)}.subtitle-status.empty{color:#ff9b9b}.caption{margin-top:10px;min-height:24px;color:var(--lime);font-size:15px;line-height:1.35}.subtitle-preview{margin-top:11px;padding:8px 10px;background:#15181e;border:1px solid var(--line);border-radius:11px}.preview-line{display:grid;grid-template-columns:68px 1fr;gap:9px;align-items:start;padding:6px 2px;border-bottom:1px solid #2a2e36}.preview-line:last-child{border-bottom:0}.preview-line span{color:var(--muted);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}.preview-line p{margin:0;color:#c5cad1;font-size:13px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}.preview-line.current span,.preview-line.current p{color:var(--lime);font-weight:750}.group{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}.group h2{margin:0 0 10px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.1em}.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:8px 0}button,input,select{border:0;border-radius:12px;min-height:48px;background:#303640;color:white;font:700 16px system-ui;touch-action:manipulation}button{padding:8px 12px}button:active{background:var(--lime);color:#18200e;transform:scale(.98)}button.primary{background:var(--lime);color:#18200e}.row.one{grid-template-columns:1fr}.row.three{grid-template-columns:repeat(3,minmax(0,1fr))}.preset-strip{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory}.preset-card{flex:0 0 148px;min-height:105px;padding:9px;border:1px solid var(--line);background:#252a33;border-radius:13px;scroll-snap-align:start;text-align:center}.preset-card.selected{border:2px solid var(--lime);padding:8px}.preset-sample{display:flex;min-height:65px;align-items:center;justify-content:center;border-radius:7px;padding:8px;line-height:1.15;font-size:18px;white-space:pre-line}.preset-name{display:block;color:var(--muted);font-size:11px;font-weight:650;margin-top:7px}.live-preview{aspect-ratio:16/9;margin:10px 0 8px;border-radius:10px;border:3px solid #4a5160;box-sizing:border-box;background:linear-gradient(160deg,#39465a,#1d2430 60%,#2b2433);position:relative;overflow:hidden;cursor:crosshair}#tvGuide{position:absolute;left:0;right:0;border-top:1px dashed rgba(255,255,255,.45);display:none;pointer-events:none}.live-preview span{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:inline-block;width:max-content;max-width:92%;box-sizing:border-box;pointer-events:none;text-align:center;line-height:1.2;white-space:pre-line;border-radius:5px}.color-control{margin:12px 0;padding:12px;background:#252a33;border-radius:12px}.color-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#f4f5f7;font-size:14px}.color-head input[type=color]{width:58px;height:42px;min-height:42px;padding:2px;border:1px solid #68717e}.opacity-label{color:var(--muted);font-size:12px;margin:7px 0 0}.color-control input[type=range]{display:block;width:100%;min-height:36px;background:transparent}.numeric-row{display:grid;grid-template-columns:1fr auto;gap:8px;margin:10px 0}.numeric-row input{min-width:0;padding:0 12px}.numeric-row button{min-width:96px}.readout{color:var(--muted);font-size:13px;line-height:1.5}.sub-input{display:block;width:100%;margin:8px 0;padding:0 12px;font-weight:500}.sub-selects{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sub-results{display:grid;gap:8px;margin-top:12px}.sub-result{padding:12px;background:#252a33;border:1px solid var(--line);border-radius:12px}.sub-result .readout{margin-top:5px}.sub-result button{width:100%;margin-top:8px}.os-connected{color:var(--lime);font-weight:800}.os-disconnected{color:#ff7575;font-weight:800}.note{font-size:12px;color:var(--muted);line-height:1.5;margin:16px 4px}.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#eef1e7;color:#1a2112;padding:10px 16px;border-radius:30px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}
-</style><style>
-.account{margin-top:14px;border-top:1px solid var(--line);padding-top:11px}.account summary{cursor:pointer;color:var(--lime);font-weight:700}.sub-poster{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;background:#252a33;border-radius:9px;margin-bottom:10px}.sub-title-card{padding:10px}.sub-file-list{display:grid;gap:8px;margin-top:10px}.more-controls{margin:16px 0}.more-controls summary{cursor:pointer;list-style:none;padding:15px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-weight:750}.more-controls summary::-webkit-details-marker{display:none}.more-controls[open] summary{border-radius:14px 14px 0 0}.more-controls .group{margin:0;border-radius:0 0 14px 14px}.inline-heading{margin:10px 0 4px;color:var(--lime);font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.sync-heading{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}.auto-sync-info{margin:8px 0 10px}.auto-sync-info.active{color:var(--lime);font-weight:800;background:#252a33;padding:10px;border-radius:10px}.calibration-panel,.quick-subtitles{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.calibration-panel summary{cursor:pointer;color:var(--lime);font-weight:750;padding:5px 0 8px}.calibration-message{margin:8px 0}.calibration-candidates,.quick-list{display:grid;gap:7px;margin-top:6px}.calibration-candidates button,.quick-list button{width:100%;text-align:left;font-size:14px;min-height:42px}.calibration-candidate-time{display:inline-block;color:var(--lime);font-variant-numeric:tabular-nums;font-size:12px;margin-right:8px}.quick-subtitles[hidden],.quick-list:empty{display:none}.quick-subtitles .inline-heading{margin-top:10px}.quick-subtitles .inline-heading:first-child{margin-top:0}.manual-clock{margin-top:14px}.manual-clock summary{cursor:pointer;color:var(--muted);padding:10px 2px;font-weight:700}.manual-clock .group{margin:4px 0 0;padding:10px}
-.sub-results,.sub-file-list{grid-template-columns:minmax(0,1fr)}
-.sub-title-card,.sub-result{min-width:0;overflow-wrap:anywhere}
-.sub-title-card select,.sub-selects>*{min-width:0;width:100%;max-width:100%}
-.sub-title-card .sub-selects{grid-template-columns:minmax(0,1fr);margin:8px 0}
-.sub-poster{width:110px}
-.title-row h1{margin:4px 0 12px}.eye-toggle{margin-bottom:10px;flex:none}
-select{padding:0 10px;text-overflow:ellipsis}
-.sub-title-card{display:grid;grid-template-columns:84px minmax(0,1fr);gap:4px 12px;align-items:start}
-.sub-title-card>*{grid-column:2}
-.sub-title-card>.sub-poster{grid-column:1;grid-row:1/span 3;width:84px;margin:0}
-.sub-title-card>.sub-noposter{display:grid;place-items:center;color:var(--lime);font-weight:800;font-size:22px}
-.sub-title-card>div:last-child{grid-column:1/-1}
-.sub-title-card select{margin:0}
-@media(min-width:900px){main{max-width:1120px;padding:28px 24px 48px}.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}.cols .status{margin-bottom:12px}.cols .col>.group:first-child{margin-top:0}}
-.episode-box .row{margin:10px 0 0}.episode-box button:disabled{opacity:.5}
-.sub-results:empty{margin:0}
-.sub-file-list,.sub-title-card button{scroll-margin:12px}
-#episodeAdjust[hidden]{display:none}#episodeAdjust{margin-top:8px}
-</style></head>
-<body><main>
-<section class="group pairing-panel" id="pairingPanel"><h1>Connect to SubBeam</h1><p>Enter the 8-digit pairing code shown on the TV.</p><div class="numeric-row"><input id="pairingCode" type="password" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="8-digit code" aria-label="TV pairing code"><button class="primary" id="pairButton">Connect</button></div><div class="readout" id="pairingMessage" aria-live="polite"></div></section>
-<div id="remoteControls">
-<div class="brand">SUBBEAM · PHONE REMOTE</div><div class="title-row"><h1>SubBeam remote</h1><button class="eye-toggle" data-action="captions" id="overlayToggle" title="Hide subtitle overlay" aria-label="Hide subtitle overlay"><svg id="overlayEye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
-<div class="cols"><div class="col"><section class="status"><div class="time" id="time">00:00:00</div><div class="state" id="state">Connecting to TV…</div><div class="subtitle-status empty" id="subtitleInfo">No subtitle loaded</div><div class="episode-box" id="episodeBox" hidden><div class="row"><button data-action="episodePrevious" id="episodePrevious">Previous episode</button><button class="primary" data-action="episodeNext" id="episodeNext">Next episode</button></div><div class="row one"><button data-action="autoNextToggle" id="autoNext">Auto next episode: on</button></div><div class="readout" id="episodeMessage" aria-live="polite"></div></div><div class="subtitle-preview" aria-label="Subtitle preview"><div class="preview-line"><span>Past</span><p id="pastCaption">—</p></div><div class="preview-line current"><span>Current</span><p id="currentCaption">—</p></div><div class="preview-line"><span>Future</span><p id="futureCaption">—</p></div></div></section>
-<section class="group"><h2>Subtitle clock & sync</h2><div class="inline-heading">Playback sync</div><div class="row one"><button data-action="autoSyncToggle" class="primary" id="autoSync">Turn automatic sync on</button></div><div class="readout auto-sync-info" id="autoSyncInfo">Automatic sync follows the playback clock reported by Netflix, Max, or Prime Video. Enable Notification access in SubBeam on the TV.</div><div class="inline-heading sync-heading">Subtitle sync</div><div class="row three"><button data-action="offsetSet" data-amount="-500">−0.5 sec</button><button data-action="offsetSet" data-amount="0">Reset · 0</button><button data-action="offsetSet" data-amount="500">+0.5 sec</button></div><div class="readout">The arrows show the direction of the subtitle adjustment. Each step is 0.5, 1, or 5 seconds.</div><div class="row"><button data-action="offset" data-amount="500" title="Move subtitles later by 0.5 seconds" aria-label="Move subtitles later by 0.5 seconds">↑ 0.5 sec</button><button data-action="offset" data-amount="-500" title="Move subtitles earlier by 0.5 seconds" aria-label="Move subtitles earlier by 0.5 seconds">↓ 0.5 sec</button></div><div class="row"><button data-action="offset" data-amount="1000" title="Move subtitles later by 1 second" aria-label="Move subtitles later by 1 second">↑ 1 sec</button><button data-action="offset" data-amount="-1000" title="Move subtitles earlier by 1 second" aria-label="Move subtitles earlier by 1 second">↓ 1 sec</button></div><div class="row"><button data-action="offset" data-amount="5000" title="Move subtitles later by 5 seconds" aria-label="Move subtitles later by 5 seconds">↑ 5 sec</button><button data-action="offset" data-amount="-5000" title="Move subtitles earlier by 5 seconds" aria-label="Move subtitles earlier by 5 seconds">↓ 5 sec</button></div><div class="row one"><button id="syncReset">Reset sync offset</button></div><div class="readout" id="syncProfileInfo">Sync adjustments are saved automatically with this subtitle file.</div><details class="calibration-panel" id="calibrationPanel"><summary>Calibrate from a spoken line</summary><div class="readout">Tap Mark when you hear a line begin, then choose that same line from the subtitle list. SubBeam will calculate and apply the offset.</div><div class="row"><button class="primary" data-action="calibrationMark" id="calibrationMark">Mark spoken line</button><button data-action="calibrationCancel">Clear mark</button></div><div class="readout calibration-message" id="calibrationMessage">No line marked yet.</div><div class="calibration-candidates" id="calibrationCandidates"></div></details><details class="manual-clock" id="manualClock"><summary>Manual playback clock</summary><div class="group"><div class="inline-heading">Playback position</div><div class="row"><button data-action="back1">−1 sec</button><button data-action="forward1">+1 sec</button></div><div class="row"><button data-action="back5">−5 sec</button><button data-action="forward5">+5 sec</button></div><div class="row"><button data-action="back10">−10 sec</button><button data-action="forward10">+10 sec</button></div><div class="numeric-row"><input id="clockTime" type="text" maxlength="8" inputmode="text" autocomplete="off" placeholder="hh:mm:ss" aria-label="Movie position as hours minutes seconds"><button id="setClock">Set time</button></div><div class="readout">Enter the movie position as hh:mm:ss, for example 00:30:00.</div><div class="row"><button class="primary" data-action="pause" id="play">Pause</button><button data-action="reset">Reset clock</button></div></div></details></section>
-</div><div class="col"><section class="group opensubtitles-feature"><h2>Search subtitles</h2><div id="openSubtitlesState" class="readout os-disconnected">Checking…</div><div class="row one"><button data-action="followToggle" id="followNetflix">Follow Netflix by itself: on</button></div><div class="readout" id="followMessage" aria-live="polite"></div><div class="row one"><button id="currentShow">Get show from Netflix</button></div><input class="sub-input" id="subtitleQuery" maxlength="180" placeholder="Movie or show name" aria-label="Movie or TV show title"><div class="row" id="episodeAdjust" hidden><button id="episodeMinus">− Episode</button><button id="episodePlus">+ Episode</button></div><div class="sub-selects"><select id="subtitleType" aria-label="Content type"><option value="any">Movie or TV show</option><option value="movie">Movie</option><option value="episode">TV show</option></select><select id="subtitleLanguage" aria-label="Subtitle language"><option value="en">English</option><option value="zh">Chinese (Simplified)</option><option value="zh-tw">Chinese (Traditional)</option><option value="ms">Malay</option><option value="id">Indonesian</option><option value="ta">Tamil</option><option value="th">Thai</option><option value="vi">Vietnamese</option><option value="tl">Filipino</option><option value="ar">Arabic</option><option value="bn">Bengali</option><option value="nl">Dutch</option><option value="fr">French</option><option value="de">German</option><option value="hi">Hindi</option><option value="it">Italian</option><option value="ja">Japanese</option><option value="ko">Korean</option><option value="fa">Persian</option><option value="pl">Polish</option><option value="pt">Portuguese</option><option value="ru">Russian</option><option value="es">Spanish</option><option value="tr">Turkish</option><option value="uk">Ukrainian</option></select></div><div class="row one"><button class="primary" id="searchSubtitles">Search titles</button></div><div id="subtitleSearchMessage" class="readout" aria-live="polite"></div><div id="subtitleResults" class="sub-results"></div><div class="quick-subtitles" id="quickSubtitles"><div class="inline-heading">Recent searches</div><div class="quick-list" id="recentSearches"></div><div class="inline-heading">Recently downloaded</div><div class="quick-list" id="recentDownloads"></div><div class="readout" id="recentSubtitleMessage"></div></div></section>
-<details class="more-controls"><summary>More controls · appearance & connection</summary>
-<section class="group"><h2>Connection</h2><div class="row one"><button class="primary" data-action="test">Test connection on TV</button></div><div class="readout">Sends a test message to the TV overlay.</div></section>
-<section class="group"><h2>Subtitle appearance</h2><div class="readout">Default styles · tap a sample to apply it</div><div class="preset-strip" id="presetStrip"><button class="preset-card" data-preset="0"><span class="preset-sample" style="color:#fff;background:rgba(0,0,0,.75)">Aa 123<br>Subtitle sample</span><span class="preset-name">Classic Streaming</span></button><button class="preset-card" data-preset="1"><span class="preset-sample" style="color:#fff;background:rgba(0,0,0,.82)">Aa 123<br>Subtitle sample</span><span class="preset-name">Netflix</span></button><button class="preset-card" data-preset="2"><span class="preset-sample" style="color:#fff;background:rgba(15,38,64,.82)">Aa 123<br>Subtitle sample</span><span class="preset-name">Amazon Prime</span></button><button class="preset-card" data-preset="3"><span class="preset-sample" style="color:#ff0;background:rgba(0,0,0,.92)">Aa 123<br>Subtitle sample</span><span class="preset-name">High Contrast</span></button><button class="preset-card" data-preset="4"><span class="preset-sample" style="color:#fff;background:transparent">Aa 123<br>Subtitle sample</span><span class="preset-name">Minimal</span></button></div><div class="readout">Your TV screen · click where the subtitle should sit</div><div class="live-preview" id="tvScreen"><i id="tvGuide"></i><span id="livePreviewText">Subtitle preview · Aa 123</span></div><div class="readout" id="tvScreenInfo" aria-live="polite"></div><div class="row"><button data-action="fontSize" data-amount="-2">Smaller text</button><button data-action="fontSize" data-amount="2">Larger text</button></div><div class="numeric-row"><input id="fontSizeNumber" type="number" min="18" max="56" step="1" inputmode="numeric" aria-label="Font size in sp"><button id="setFontSize">Set size</button></div><div class="color-control"><div class="color-head"><span>Font color</span><input id="fontColor" type="color" value="#ffffff" aria-label="Choose font color"></div><div class="opacity-label" id="fontOpacityLabel"></div><input id="fontOpacity" type="range" min="0" max="255" value="255" aria-label="Font opacity"></div><div class="color-control"><div class="color-head"><span>Background color</span><input id="backgroundColor" type="color" value="#000000" aria-label="Choose background color"></div><div class="opacity-label" id="backgroundOpacityLabel"></div><input id="backgroundOpacity" type="range" min="0" max="255" value="0" aria-label="Background opacity"></div><div class="color-control"><div class="color-head"><span>Vertical position</span><span id="verticalPositionLabel" class="opacity-label"></span></div><input id="verticalPosition" type="range" min="3" max="80" step="1" aria-label="Subtitle position from bottom"></div><div class="readout">Increase the value to move subtitles up. They stay centered horizontally.</div><div class="color-control"><div class="color-head"><span>Background padding</span><span id="backgroundPaddingLabel" class="opacity-label"></span></div><input id="backgroundPadding" type="range" min="0" max="36" step="1" aria-label="Padding around subtitle text"></div><div class="readout">Adjust the space between the text and its background.</div><div id="appearanceInfo" class="readout"></div><div class="row one"><button id="previewToggle" data-action="preview">Turn preview on</button></div></section>
-</details>
-</div></div>
-<p class="note">Pairing and remote controls use HTTP on your local network. Only use this on a trusted Wi‑Fi network. The pairing code expires when you stop the phone remote.</p>
-</div></main><div id="toast" class="toast">Sent to TV</div>
+:root{color-scheme:dark;--bg:#111318;--card:#1c2028;--up:#272c36;--line:#3d4450;--edge:#7b8494;--text:#f4f5f7;--muted:#b0b6c0;--lime:#c2f276;--ink:#14180c;--gap:16px;--nav:68px}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3,p{margin:0}h1{font-size:20px}h2{font-size:22px;line-height:1.25;overflow-wrap:anywhere}h3{font-size:16px}
+button,input,select{font:inherit;color:inherit}
+button{min-height:48px;padding:0 14px;border:1px solid var(--edge);border-radius:10px;background:var(--up);font-weight:600;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--text)}
+button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--lime);border-color:var(--lime);color:var(--ink)}
+button.plain{background:none;border-color:transparent;color:var(--lime);padding:0 6px}
+button[aria-pressed=true]{border:2px solid var(--lime)}
+input,select{width:100%;min-width:0;min-height:48px;padding:0 12px;border:1px solid var(--edge);border-radius:10px;background:var(--bg)}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--lime)}
+input[type=color]{padding:4px}
+:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+label{display:grid;gap:4px;font-size:14px;color:var(--muted)}
+label input,label select{font-size:16px;color:var(--text)}
+.muted{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.muted:empty,.msg:empty{display:none}
+.num{font-variant-numeric:tabular-nums}
+.stack{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);align-content:start}
+.card{background:var(--card);border-radius:14px;padding:16px}
+.row{display:flex;gap:8px;align-items:center;min-width:0}.row>*{flex:1 1 0;min-width:0}.row>.fit{flex:0 0 auto}
+.between{justify-content:space-between}.between>*{flex:0 1 auto}
+.msg{background:var(--up);border-radius:10px;padding:12px;overflow-wrap:anywhere}
+
+/* First visit: enter the code from the TV */
+#pairingPanel{max-width:440px;margin:0 auto;padding:max(48px,env(safe-area-inset-top)) 16px 32px}
+
+/* Frame: phone first, tabs at the bottom */
+header{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+header h1{margin-right:auto}
+.badge{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.badge i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--edge)}.badge.ok i{background:var(--lime)}
+nav{position:fixed;z-index:5;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1 1 0;min-height:var(--nav);border:0;border-radius:0;background:none;color:var(--muted);display:grid;place-content:center;justify-items:center;gap:2px;font-size:13px;padding:0}
+nav button:hover{color:var(--text)}
+nav button[aria-current=page]{color:var(--lime)}
+nav button:focus-visible{outline-offset:-4px}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+main{padding:4px 16px calc(var(--nav) + 32px + env(safe-area-inset-bottom));display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr);align-items:start}
+.panel{display:none}
+body[data-tab=now] #now,body[data-tab=find] #find,body[data-tab=sync] #sync,body[data-tab=look] #look{display:grid}
+
+/* The TV picture. --u is one TV unit (540 units high), set by script. */
+.tv{position:relative;aspect-ratio:16/9;border:4px solid #000;border-radius:10px;background:#3b434f;overflow:hidden;width:100%}
+.tv span{position:absolute;left:50%;transform:translateX(-50%);max-width:94%;width:max-content;text-align:center;line-height:1.25;white-space:pre-line;border-radius:4px;pointer-events:none}
+.tv span{z-index:1}.tv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.tv.edit{cursor:ns-resize;touch-action:none}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--lime);width:0}
+
+.eps{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}.eps button{padding:0}
+.list{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);list-style:none;margin:0;padding:0}
+.list button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;min-height:60px;padding:8px 14px}
+.list span{min-width:0}
+.list b{display:block;overflow-wrap:anywhere}.list small{display:block;color:var(--muted);font-weight:400;font-size:14px;overflow-wrap:anywhere}
+.list img{flex:none;width:40px;height:60px;object-fit:cover;border-radius:4px;background:var(--line)}
+#searchPicks>:last-child{flex-grow:1.6}
+.big{font-size:34px;font-weight:700;line-height:1.1}
+.script{height:min(46vh,420px);min-height:220px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;position:relative;overscroll-behavior:contain}
+.script button{width:100%;border:0;border-radius:0;background:none;display:flex;gap:12px;align-items:center;text-align:left;font-weight:400;min-height:48px;padding:6px 14px}
+.script button:hover{background:var(--up)}
+.script button:focus-visible{outline-offset:-3px}
+.script time{flex:0 0 58px;color:var(--muted);font-size:14px}
+.script span{min-width:0;white-space:pre-line;overflow-wrap:anywhere}
+.script .on,.script .on:hover{background:var(--lime);color:var(--ink);font-weight:700}.script .on time{color:var(--ink)}
+.script p{padding:16px}
+.switch{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;text-align:left;background:none;border-color:var(--line)}
+.switch i{flex:0 0 auto;font-style:normal;font-size:14px;padding:3px 10px;border-radius:20px;background:var(--line)}
+.switch[aria-checked=true] i{background:var(--lime);color:var(--ink)}
+.styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.styles button{padding:8px;display:grid;gap:6px;place-content:center;justify-items:center;font-size:14px;min-height:84px}
+.styles span{padding:4px 10px;border-radius:4px}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"+";font-size:20px;width:16px;color:var(--lime)}details[open] summary::before{content:"–"}
+#toast{position:fixed;z-index:9;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--text);color:#111318;font-weight:600;padding:12px 18px;border-radius:10px;max-width:calc(100vw - 32px);width:max-content;visibility:hidden}
+#toast.show{visibility:visible}
+
+/* Tablet: tabs move to the left side */
+@media(min-width:600px){
+ body{--gap:20px}
+ header{padding-left:calc(112px + env(safe-area-inset-left));padding-right:24px}
+ nav{top:0;right:auto;width:88px;box-sizing:content-box;flex-direction:column;border-top:0;border-right:1px solid var(--line);padding:calc(56px + env(safe-area-inset-top)) 0 0 env(safe-area-inset-left)}
+ nav button{flex:0 0 76px}
+ main{padding:8px 24px 32px calc(112px + env(safe-area-inset-left))}
+ .script{height:min(56vh,560px)}
+}
+/* Computer: a second panel at the right */
+@media(min-width:840px){
+ main{grid-template-columns:minmax(0,1fr) minmax(290px,360px);max-width:1320px}
+ .panel{grid-column:1;grid-row:1}
+ body[data-tab=now] #find,body:not([data-tab=now]) #now{display:grid;grid-column:2}
+ body:not([data-tab=now]) #now .only,body[data-tab=now] #find .only{display:none}
+}
+/* A phone on its side */
+@media(max-height:460px) and (min-width:600px){
+ nav{padding-top:0}nav button{flex:1 1 0;min-height:0}
+ #now .tv,#look .tv{max-width:78vh}
+}
+</style>
+</head>
+<body data-tab="now">
+<section class="stack" id="pairingPanel" hidden>
+ <h1>Connect to SubBeam</h1>
+ <p>Enter the 8-digit code shown on the TV.</p>
+ <form class="stack" id="pairForm">
+  <label>Code from the TV<input id="pairingCode" type="password" inputmode="numeric" maxlength="8" autocomplete="one-time-code"></label>
+  <button class="main" id="pairButton">Connect</button>
+ </form>
+ <p class="muted" id="pairingMessage" aria-live="polite"></p>
+ <p class="muted">Use SubBeam only on Wi-Fi you trust. It sends commands to the TV without encryption.</p>
+</section>
+
+<div id="remoteControls" hidden>
+<header><h1>SubBeam</h1><span class="badge" id="badge" role="status"><i></i><span id="badgeText">Connecting…</span></span><button class="fit" id="overlayToggle">Hide</button></header>
+
+<nav aria-label="Pages">
+<button data-go="now"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M8 13h8"/></svg>Now</button>
+<button data-go="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.500-4.500"/></svg>Find</button>
+<button data-go="sync"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Sync</button>
+<button data-go="look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 9 6l5 12M6 14h6M16 18l2.500-6 2.500 6M17 16h3"/></svg>Look</button>
+</nav>
+
+<main>
+<section class="panel stack" id="now" aria-label="Now">
+ <div class="tv" data-tv aria-hidden="true"><span></span><img alt="" hidden></div>
+ <div><h2 id="title">No subtitle loaded</h2><p class="muted" id="meta"></p></div>
+ <div class="stack" style="gap:6px" id="progressBox"><div class="bar"><i id="progress"></i></div><div class="row between muted num"><span id="clock">00:00:00</span><span id="length"></span></div></div>
+ <button class="main" id="goFind" data-go="find" hidden>Find a subtitle</button>
+ <div class="row" id="episodeBox" hidden><button data-action="episodePrevious">Previous</button><button class="main" data-action="episodeNext">Next episode</button></div>
+ <p class="muted" id="episodeMessage" aria-live="polite"></p>
+ <div class="card stack"><div class="row between"><h3>Timing</h3><span class="num" data-offset></span></div>
+  <div class="row"><button data-action="offset" data-amount="-500">− 0.5 s</button><button data-action="offset" data-amount="500">+ 0.5 s</button></div>
+  <p class="muted">− shows words sooner. + shows them later.</p>
+  <button class="only" data-go="sync">Fix timing by tapping a line</button></div>
+ <button class="switch only" role="switch" data-action="autoNextToggle" id="autoNext">Auto next episode<i></i></button>
+</section>
+
+<section class="panel stack" id="find" aria-label="Find">
+ <h2>Find subtitles</h2>
+ <form class="stack" id="searchForm">
+  <label>Show or film name<input id="subtitleQuery" maxlength="180" autocomplete="off" enterkeyhint="search"></label>
+  <div class="row" id="episodeAdjust" hidden><button type="button" id="episodeMinus">− Episode</button><button type="button" id="episodePlus">+ Episode</button></div>
+  <div class="row" id="searchPicks"><label>Type<select id="subtitleType"><option value="any">Show or film</option><option value="episode">TV show</option><option value="movie">Film</option></select></label>
+  <label>Language<select id="subtitleLanguage"><option value="en">English</option><option value="zh">Chinese (Simplified)</option><option value="zh-tw">Chinese (Traditional)</option><option value="ms">Malay</option><option value="id">Indonesian</option><option value="ta">Tamil</option><option value="th">Thai</option><option value="vi">Vietnamese</option><option value="tl">Filipino</option><option value="ar">Arabic</option><option value="bn">Bengali</option><option value="nl">Dutch</option><option value="fr">French</option><option value="de">German</option><option value="hi">Hindi</option><option value="it">Italian</option><option value="ja">Japanese</option><option value="ko">Korean</option><option value="fa">Persian</option><option value="pl">Polish</option><option value="pt">Portuguese</option><option value="ru">Russian</option><option value="es">Spanish</option><option value="tr">Turkish</option><option value="uk">Ukrainian</option></select></label></div>
+  <button class="main" id="searchSubtitles">Search</button>
+ </form>
+ <p class="msg" id="findMessage" aria-live="polite"></p>
+ <div class="stack" id="results"></div>
+ <div class="stack" id="showsBox" hidden><h3>Your shows</h3><ul class="list" id="shows"></ul></div>
+ <div class="stack only">
+  <button id="currentShow">Get show from Netflix</button>
+  <button class="switch" role="switch" data-action="followToggle" id="followNetflix">Follow Netflix by itself<i></i></button>
+  <p class="muted" id="followMessage" aria-live="polite"></p>
+  <details class="card" id="recentBox"><summary>Files on the TV and old searches</summary><div class="stack"><p class="muted" id="recentMessage"></p><h3>Files on the TV</h3><ul class="list" id="recentDownloads"></ul><h3>Old searches</h3><ul class="list" id="recentSearches"></ul></div></details>
+ </div>
+</section>
+
+<section class="panel stack" id="sync" aria-label="Sync">
+ <h2>Tap the line you hear</h2>
+ <p class="muted" id="syncHelp"></p>
+ <div class="script" id="script" role="group" aria-label="Subtitle lines"></div>
+ <div class="row"><button id="mark">Mark now, pick line after</button><button id="toNow">Go to current line</button></div>
+ <div class="card stack"><div class="row between"><h3>Or move it by hand</h3><button class="plain fit" data-action="syncReset">Reset</button></div>
+  <div class="big num" data-offset></div>
+  <div class="row" role="group" aria-label="Step size"><button data-step="500" aria-pressed="true">0.5 s</button><button data-step="1000" aria-pressed="false">1 s</button><button data-step="5000" aria-pressed="false">5 s</button></div>
+  <div class="row"><button data-by="-1">Show sooner</button><button data-by="1">Show later</button></div>
+  <p class="muted" id="syncProfileInfo"></p></div>
+ <button class="switch" role="switch" data-action="autoSyncToggle" id="autoSync">Follow the TV clock<i></i></button>
+ <p class="muted" id="autoSyncInfo"></p>
+ <details class="card" id="manualClock"><summary>Set the clock by hand</summary><div class="stack">
+  <div class="row"><button data-action="back1">− 1 s</button><button data-action="back5">− 5 s</button><button data-action="back10">− 10 s</button></div>
+  <div class="row"><button data-action="forward1">+ 1 s</button><button data-action="forward5">+ 5 s</button><button data-action="forward10">+ 10 s</button></div>
+  <form class="row" id="clockForm"><input id="clockTime" maxlength="8" autocomplete="off" placeholder="00:30:00" aria-label="Film time as hours, minutes, seconds"><button class="fit">Set time</button></form>
+  <div class="row"><button data-action="pause" id="play">Pause</button><button data-action="reset">Start at 0</button></div></div></details>
+</section>
+
+<section class="panel stack" id="look" aria-label="Look">
+ <h2>How it looks on TV</h2>
+ <div class="tv edit" data-tv id="tvScreen" aria-hidden="true"><span></span><img alt="" hidden></div>
+ <p class="muted">Click or drag on the TV to move the subtitle up or down.</p>
+ <button class="switch" role="switch" data-action="preview" id="preview">Show a sample on the real TV<i></i></button>
+ <h3>Style</h3><div class="styles" id="styles"></div>
+ <div class="card stack">
+  <label><span>Text size: <b data-value="fontSize"></b></span><input type="range" min="18" max="56" data-set="fontSize"></label>
+  <label><span>Height from bottom: <b data-value="verticalPosition"></b></span><input type="range" min="3" max="80" data-set="verticalPosition"></label>
+  <label><span>Space around text: <b data-value="backgroundPadding"></b></span><input type="range" min="0" max="36" data-set="backgroundPadding"></label>
+  <div class="row"><label>Text color<input type="color" data-set="fontColor"></label><label><span>Strength: <b data-value="fontOpacity"></b></span><input type="range" min="0" max="255" data-set="fontOpacity"></label></div>
+  <div class="row"><label>Back color<input type="color" data-set="backgroundColor"></label><label><span>Strength: <b data-value="backgroundOpacity"></b></span><input type="range" min="0" max="255" data-set="backgroundOpacity"></label></div>
+ </div>
+ <div class="card stack"><h3>TV link</h3><button data-action="test">Send test line to TV</button><p class="muted">Use SubBeam only on Wi-Fi you trust. It sends commands to the TV without encryption.</p></div>
+</section>
+</main>
+</div>
+<div id="toast" role="status"></div>
+
 <script>
-let token=localStorage.getItem('subbeam_remote_token')||'';let latest=null;const $=id=>document.getElementById(id);
+'use strict';
+const $=id=>document.getElementById(id),$$=s=>[...document.querySelectorAll(s)];
+const TOKEN='subbeam_remote_token';
+const el=(tag,props={},...children)=>{const node=Object.assign(document.createElement(tag),props);node.append(...children);return node};
+const store=(value)=>{try{if(value===undefined)return localStorage.getItem(TOKEN)||'';value?localStorage.setItem(TOKEN,value):localStorage.removeItem(TOKEN)}catch(_){}return value||''};
+let token=store(),latest=null,receivedAt=0,asked=0,shown=0,toastTimer;
+
 function clock(s){s=Math.max(0,Math.floor(s||0));return [Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(v=>String(v).padStart(2,'0')).join(':')}
-async function send(action,amount=0){try{const r=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json','X-Remote-Token':token},body:JSON.stringify({action,amount})});if(!r.ok)throw Error();toast(action==='test'?'Test sent — check TV':action==='clockSet'?'Subtitle clock set':action==='offsetSet'?'Sync preset applied':action==='calibrationMark'?'Playback position marked':action==='calibrationApply'?'Calibration applied':action==='recentSubtitleLoad'?'Loading recent subtitle…':(['fontSize','fontColor','backgroundColor','preview'].includes(action)?'Preview sent to TV':'Sent to TV'));refresh()}catch(e){toast('TV not reachable')}}
-async function openSubtitlesRequest(path,data){const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),path.endsWith('/download')?100000:40000);try{const response=await fetch(path,{method:data?'POST':'GET',headers:{'X-Remote-Token':token,...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined,signal:controller.signal});let payload;try{payload=await response.json()}catch(_){throw Error('The TV returned an unreadable response. Check that SubBeam is open and the phone remote is running.')}if(!response.ok)throw Error(payload.error||'OpenSubtitles request failed.');return payload}catch(error){if(error.name==='AbortError')throw Error(path.endsWith('/download')?'Download timed out. Check the TV connection and try again.':'Request timed out. Check the TV connection and try again.');throw error}finally{clearTimeout(timeout)}}
-function setSubtitleMessage(message){$('subtitleSearchMessage').textContent=message}
-function appendSubtitleFiles(container,files,group){const list=document.createElement('div');list.className='sub-file-list';for(const file of files){const item=document.createElement('div');item.className='sub-result';const title=document.createElement('div');title.textContent=file.label||file.fileName;const meta=document.createElement('div');meta.className='readout';meta.textContent=`${String(file.language||'').toUpperCase()}${file.hearingImpaired?' · SDH':''}`;const download=document.createElement('button');download.className='primary';download.textContent='Download to TV';download.addEventListener('click',async()=>{const buttons=[...list.querySelectorAll('button')];buttons.forEach(button=>{button.disabled=true});download.textContent='Downloading on TV…';setSubtitleMessage(`Downloading ${file.fileName||'subtitle'} to the TV…`);try{const result=await openSubtitlesRequest('/api/opensubtitles/download',{fileId:file.fileId,title:group.title+(group.year?` (${group.year})`:''),language:file.language||'Unknown'});setSubtitleMessage(`Downloaded and loaded ${result.fileName} on the TV.`);$('subtitleResults').replaceChildren();await refresh()}catch(error){buttons.forEach(button=>{button.disabled=false});download.textContent='Download to TV';setSubtitleMessage(error.message)}});item.append(title,meta,download);list.append(item)}container.append(list)}
-async function showEpisodes(group,host,choose){
-if(!host.hidden){host.hidden=true;host.replaceChildren();choose.textContent='Choose episode';return}
-choose.disabled=true;setSubtitleMessage('Loading episodes…');
-try{const episodes=(await openSubtitlesRequest('/api/opensubtitles/episodes',{id:group.id})).episodes||[];
-const season=document.createElement('select'),episode=document.createElement('select'),find=document.createElement('button'),list=document.createElement('div');
-season.setAttribute('aria-label','Season');episode.setAttribute('aria-label','Episode');find.className='primary';find.textContent='Find subtitles';
-[...new Set(episodes.map(e=>e.season))].forEach(n=>season.append(new Option(n===0?'Specials':'Season '+n,n)));
-const fill=()=>{episode.replaceChildren(...episodes.filter(e=>e.season===Number(season.value)).map(e=>new Option(e.episode+'. '+(e.name||'Episode '+e.episode),e.episode)));list.replaceChildren()};
-season.addEventListener('change',fill);episode.addEventListener('change',()=>list.replaceChildren());fill();
-find.addEventListener('click',async()=>{find.disabled=true;list.replaceChildren();setSubtitleMessage('Finding subtitles…');
-try{const found=((await openSubtitlesRequest('/api/opensubtitles/search',{id:group.id,title:group.title,season:Number(season.value),episode:Number(episode.value),language:$('subtitleLanguage').value})).results||[])[0];
-appendSubtitleFiles(list,found.files,found);setSubtitleMessage(`${found.title}: ${found.files.length} files. Pick one.`);list.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(error){setSubtitleMessage(error.message);const note=document.createElement('div');note.className='readout';note.textContent=error.message;list.append(note)}finally{find.disabled=false}});
-const row=document.createElement('div');row.className='sub-selects';row.append(season,episode);host.replaceChildren(row,find,list);host.hidden=false;choose.textContent='Hide episodes';setSubtitleMessage('Choose the season and episode.');find.scrollIntoView({block:'nearest',behavior:'smooth'})}
-catch(error){setSubtitleMessage(error.message)}finally{choose.disabled=false}}
-async function searchSubtitles(){let query=$('subtitleQuery').value.trim();if(!query){setSubtitleMessage('Enter a movie or TV show title.');return}const button=$('searchSubtitles');button.disabled=true;$('subtitleResults').replaceChildren();setSubtitleMessage('Searching titles…');try{const payload=await openSubtitlesRequest('/api/opensubtitles/search',{query,type:$('subtitleType').value,language:$('subtitleLanguage').value});const groups=payload.results||[];if(!groups.length){setSubtitleMessage('No matching titles found. Try another title or content type.');return}setSubtitleMessage(`${groups.length} titles found. Choose yours.`);for(const group of groups){const card=document.createElement('div');card.className='sub-result sub-title-card';if(group.coverUrl){try{const cover=new URL(group.coverUrl);if(cover.protocol==='https:'&&cover.hostname==='images.metahub.space'){const image=document.createElement('img');image.className='sub-poster';image.alt=`${group.title} cover`;image.addEventListener('error',()=>{const letter=document.createElement('div');letter.className='sub-poster sub-noposter';letter.textContent=(group.title||'?').slice(0,1);image.replaceWith(letter)});image.src=cover.href;card.append(image)}}catch(_){}}const title=document.createElement('div');title.textContent=group.title+(group.year?` (${group.year})`:'');const meta=document.createElement('div');meta.className='readout';meta.textContent=group.type==='show'?'TV show':`${group.type==='movie'?'Movie':'TV show'} · ${(group.files||[]).length} subtitle files`;const choose=document.createElement('button');choose.className='primary';choose.textContent=group.type==='show'?'Choose episode':'View subtitles';const files=document.createElement('div');files.hidden=true;choose.addEventListener('click',()=>{if(group.type==='show'){showEpisodes(group,files,choose);return}if(files.hidden){files.hidden=false;choose.textContent='Hide subtitles';appendSubtitleFiles(files,group.files||[],group)}else{files.hidden=true;choose.textContent='View subtitles';files.replaceChildren()}});card.append(title,meta,choose,files);$('subtitleResults').append(card)}}catch(error){setSubtitleMessage(error.message)}finally{button.disabled=false}}
-async function fillCurrentShow(){const button=$('currentShow');button.disabled=true;setSubtitleMessage('Asking the TV…');
-try{const show=await openSubtitlesRequest('/api/opensubtitles/current',{});$('subtitleQuery').value=show.query;showEpisodeAdjust();$('subtitleType').value=show.isShow?'episode':'any';$('subtitleResults').replaceChildren();
-setSubtitleMessage(show.isShow?'Skipped ahead? Netflix may still list the episode before. Fix it with − or +, check the language, then press Search titles.':'This is the last title Netflix listed. Check it and the language, then press Search titles.')}
-catch(error){setSubtitleMessage(error.message)}finally{button.disabled=false}}
-const episodeInName=/^(.* S\d{1,3}E)(\d{1,4})$/i;
-function showEpisodeAdjust(){$('episodeAdjust').hidden=!episodeInName.test($('subtitleQuery').value.trim())}
-function adjustEpisode(by){const parts=$('subtitleQuery').value.trim().match(episodeInName);if(!parts)return;$('subtitleQuery').value=parts[1]+String(Math.max(1,Number(parts[2])+by)).padStart(2,'0');$('subtitleResults').replaceChildren()}
-$('episodeMinus').addEventListener('click',()=>adjustEpisode(-1));$('episodePlus').addEventListener('click',()=>adjustEpisode(1));
-$('subtitleQuery').addEventListener('input',showEpisodeAdjust);
-$('currentShow').addEventListener('click',fillCurrentShow);
-document.getElementById('searchSubtitles').addEventListener('click',searchSubtitles);
-function toast(text){$('toast').textContent=text;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1600)}
-function rgba(color,opacity){return ((Number(opacity)<<24)|parseInt(color.slice(1),16))|0}
-function applyColor(kind){const font=kind==='font';const color=$(font?'fontColor':'backgroundColor').value;const opacity=Number($(font?'fontOpacity':'backgroundOpacity').value);send(font?'fontColorArgb':'backgroundColorArgb',rgba(color,opacity))}
-function setUnlessFocused(id,value){const element=$(id);if(document.activeElement!==element)element.value=String(value)}
-let positionHold=0;
-function clickedPosition(event){const screen=$('tvScreen'),box=screen.getBoundingClientRect(),y=event.clientY-box.top-screen.clientTop,half=$('livePreviewText').offsetHeight/2;
-return Math.max(3,Math.min(80,Math.round((screen.clientHeight-y-half)/screen.clientHeight*100)))}
-$('tvScreen').addEventListener('click',event=>{const value=clickedPosition(event);positionHold=Date.now()+2000;$('verticalPosition').value=value;$('verticalPositionLabel').textContent=value+'% from bottom';$('tvScreenInfo').textContent=`Moved to ${value}% from the bottom. It stays centered.`;updatePreview();send('positionSet',value)});
-$('tvScreen').addEventListener('mousemove',event=>{const guide=$('tvGuide');guide.style.display='block';guide.style.top=event.clientY-$('tvScreen').getBoundingClientRect().top-$('tvScreen').clientTop+'px'});
-$('tvScreen').addEventListener('mouseleave',()=>{$('tvGuide').style.display='none'});
-addEventListener('resize',()=>updatePreview());
-function updatePreview(){if(!latest)return;const el=$('livePreviewText');const font=$('fontColor').value;const fontAlpha=Number($('fontOpacity').value)/255;const bg=$('backgroundColor').value;const bgAlpha=Number($('backgroundOpacity').value)/255;el.style.color=`${font}${Math.round(fontAlpha*255).toString(16).padStart(2,'0')}`;el.style.backgroundColor=`${bg}${Math.round(bgAlpha*255).toString(16).padStart(2,'0')}`;const screen=$('tvScreen'),unit=screen.clientHeight/540;el.textContent=latest.caption||'Subtitle preview · Aa 123';el.style.fontSize=Number($('fontSizeNumber').value||latest.fontSize)*unit+'px';el.style.padding=Math.max(0,Math.min(36,Number($('backgroundPadding').value)))*unit+'px';el.style.bottom=$('verticalPosition').value+'%';document.querySelectorAll('.preset-card').forEach(card=>card.classList.toggle('selected',Number(card.dataset.preset)===latest.presetIndex))}
-document.querySelectorAll('button[data-action]').forEach(b=>b.addEventListener('click',()=>send(b.dataset.action,Number(b.dataset.amount||0))));
-document.getElementById('syncReset').addEventListener('click',()=>send('syncReset'));
-document.getElementById('setClock').addEventListener('click',()=>{const match=$('clockTime').value.trim().match(/^(\d{2}):(\d{2}):(\d{2})$/);if(!match){toast('Use hh:mm:ss, for example 00:30:00');return}const hours=Number(match[1]),minutes=Number(match[2]),seconds=Number(match[3]);if(hours>47||minutes>59||seconds>59){toast('Enter a valid time from 00:00:00 to 47:59:59');return}send('clockSet',hours*3600+minutes*60+seconds)});
-document.getElementById('fontColor').addEventListener('change',()=>applyColor('font'));
-document.getElementById('fontOpacity').addEventListener('change',()=>applyColor('font'));
-document.getElementById('backgroundColor').addEventListener('change',()=>applyColor('background'));
-document.getElementById('backgroundOpacity').addEventListener('change',()=>applyColor('background'));
-document.getElementById('verticalPosition').addEventListener('input',e=>{$('verticalPositionLabel').textContent=e.target.value+'% from bottom';updatePreview()});
-document.getElementById('verticalPosition').addEventListener('change',e=>{positionHold=Date.now()+2000;send('positionSet',Number(e.target.value))});
-document.getElementById('backgroundPadding').addEventListener('input',e=>{$('backgroundPaddingLabel').textContent=e.target.value+' dp'});
-document.getElementById('backgroundPadding').addEventListener('change',e=>send('paddingSet',Number(e.target.value)));
-document.querySelectorAll('.preset-card').forEach(card=>card.addEventListener('click',()=>send('preset',Number(card.dataset.preset))));
-['fontColor','fontOpacity','backgroundColor','backgroundOpacity','fontSizeNumber','backgroundPadding'].forEach(id=>$(id).addEventListener('input',updatePreview));
-document.getElementById('setFontSize').addEventListener('click',()=>{const size=Number($('fontSizeNumber').value);if(!Number.isInteger(size)||size<18||size>56){toast('Enter a font size from 18 to 56');return}send('fontSizeSet',size)});
-function renderQuickSubtitles(searches,downloads){const searchHost=$("recentSearches"),downloadHost=$("recentDownloads");const signature=JSON.stringify([searches,downloads]);if($('quickSubtitles').dataset.signature===signature)return;$('quickSubtitles').dataset.signature=signature;searchHost.replaceChildren();downloadHost.replaceChildren();(searches||[]).slice(0,6).forEach(item=>{const button=document.createElement('button');button.textContent=(item.query||'Search')+' · '+($('subtitleLanguage').querySelector(`option[value="${item.language}"]`)?.textContent||item.language||'');button.addEventListener('click',()=>{$('subtitleQuery').value=item.query||'';$('subtitleType').value=item.type||'any';$('subtitleLanguage').value=item.language||'en';searchSubtitles()});searchHost.append(button)});(downloads||[]).slice(0,6).forEach((item,index)=>{const button=document.createElement('button');button.textContent=(item.title||item.fileName||'Subtitle')+' · '+(item.language||'Unknown');button.addEventListener('click',()=>send('recentSubtitleLoad',index));downloadHost.append(button)});$('quickSubtitles').hidden=!searches?.length&&!downloads?.length}function renderCalibration(data){const candidates=data.calibrationCandidates||[];if(data.calibrationMarked)$('calibrationPanel').open=true;$('calibrationMark').disabled=!data.loaded;$('calibrationMessage').textContent=data.calibrationMessage||'Tap Mark when you hear a line begin.';const signature=JSON.stringify(candidates);if($('calibrationCandidates').dataset.signature===signature)return;$('calibrationCandidates').dataset.signature=signature;$('calibrationCandidates').replaceChildren();candidates.forEach((candidate,index)=>{const button=document.createElement('button');const time=clock(candidate.start);button.innerHTML='<span class="calibration-candidate-time">'+time+'</span>';const text=document.createElement('span');text.textContent=candidate.text||'(empty subtitle line)';button.append(text);button.addEventListener('click',()=>send('calibrationApply',index));$('calibrationCandidates').append(button)})}async function refresh(){if(!token){$('pairingPanel').hidden=false;$('remoteControls').hidden=true;return}try{const r=await fetch('/api/status',{cache:'no-store',headers:{'X-Remote-Token':token}});if(r.status===403){token='';localStorage.removeItem('subbeam_remote_token');$('pairingMessage').textContent='The TV does not know this phone. Enter the code shown on the TV. You do this once.';$('pairingPanel').hidden=false;$('remoteControls').hidden=true;return}if(!r.ok)throw Error();latest=await r.json();$('syncProfileInfo').textContent=latest.syncProfileSaved?'Saved for this subtitle · Offset '+(latest.offset>=0?'+':'')+Number(latest.offset).toFixed(1)+' sec':'Sync adjustments save automatically with this subtitle file.';renderQuickSubtitles(latest.recentSearches||[],latest.recentDownloads||[]);renderCalibration(latest);$('recentSubtitleMessage').textContent=latest.recentSubtitleMessage||'';$('time').textContent=clock(latest.time);$('state').textContent=(latest.mediaSessionActive?'Synced to '+latest.mediaSessionApp+' · ':'')+(latest.playing?'Playing':'Paused')+' · '+(latest.filename|| (latest.loaded?'Subtitles loaded':'No SRT loaded'))+' · Sync '+(latest.offset>=0?'+':'')+Number(latest.offset).toFixed(1)+' sec'+(latest.duration>0?' · Approx. SRT runtime '+clock(latest.duration):'');$('autoSync').textContent=latest.autoSyncEnabled?'Turn automatic sync off':'Turn automatic sync on';['back1','back5','back10','forward1','forward5','forward10','pause','reset'].forEach(action=>document.querySelectorAll('button[data-action]').forEach(button=>{if(button.dataset.action===action)button.disabled=!!latest.autoSyncEnabled}));$('clockTime').disabled=!!latest.autoSyncEnabled;$('setClock').disabled=!!latest.autoSyncEnabled;$('manualClock').hidden=!!latest.autoSyncEnabled;$('autoSyncInfo').textContent=!latest.mediaSyncAccess?'Enable Notification access in SubBeam on the TV to use automatic sync.':latest.mediaSessionActive?'Following '+(latest.mediaSessionApp||'video app')+(latest.mediaSessionTitle?' · '+latest.mediaSessionTitle:'')+'.':'Automatic sync is on. Open Netflix, Max, or Prime Video to follow playback.';$('autoSyncInfo').className='readout auto-sync-info'+(latest.mediaSessionActive?' active':'');if(latest.mediaSyncError){$('autoSyncInfo').textContent=latest.mediaSyncError} $('pastCaption').textContent=latest.pastCaption||'—';$('currentCaption').textContent=latest.caption||(latest.loaded?'—':'Load a subtitle to preview it');$('futureCaption').textContent=latest.futureCaption||'—';const activeTitle=latest.subtitleTitle||latest.filename||'';const activeLanguage=latest.subtitleLanguage||'Language not specified';$('episodeBox').hidden=!latest.episodeKnown;$('episodeNext').disabled=$('episodePrevious').disabled=!!latest.episodeBusy;$('followNetflix').textContent='Follow Netflix by itself: '+(latest.followNetflix?'on':'off');$('followMessage').textContent=latest.followMessage||'';$('autoNext').textContent='Auto next episode: '+(latest.autoNext?'on':'off');$('episodeMessage').textContent=latest.episodeMessage||'';$('subtitleInfo').textContent=latest.loaded?`LOADED · ${activeTitle} · ${activeLanguage}`:'NO SUBTITLE LOADED';$('subtitleInfo').className='subtitle-status '+(latest.loaded?'loaded':'empty');$('play').textContent=latest.playing?'Pause':'Play';$('overlayToggle').setAttribute('aria-label',latest.visible?'Hide subtitle overlay':'Show subtitle overlay');$('overlayToggle').title=latest.visible?'Hide subtitle overlay':'Show subtitle overlay';$('overlayToggle').classList.toggle('is-hidden',!latest.visible);$('overlayEye').innerHTML=latest.visible?'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>':'<path d="m3 3 18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17.3 17.3 0 0 1-3.2 3.8"/><path d="M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.3 0 2.5-.3 3.6-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>';const osConnected=!!latest.openSubtitlesConnected;$('openSubtitlesState').textContent=osConnected?'Ready · no login needed':'NOT CONNECTED · Connect on TV';$('openSubtitlesState').className='readout '+(osConnected?'os-connected':'os-disconnected');$('searchSubtitles').disabled=!osConnected;setUnlessFocused('fontColor',latest.fontColor);setUnlessFocused('fontOpacity',latest.fontOpacity);setUnlessFocused('backgroundColor',latest.backgroundColor);setUnlessFocused('backgroundOpacity',latest.backgroundOpacity);$('fontOpacityLabel').textContent='Opacity · '+Math.round(latest.fontOpacity*100/255)+'%';$('backgroundOpacityLabel').textContent='Opacity · '+Math.round(latest.backgroundOpacity*100/255)+'%';setUnlessFocused('fontSizeNumber',latest.fontSize);if(Date.now()>positionHold)setUnlessFocused('verticalPosition',latest.verticalPosition);setUnlessFocused('backgroundPadding',latest.backgroundPadding);$('verticalPositionLabel').textContent=$('verticalPosition').value+'% from bottom';$('backgroundPaddingLabel').textContent=latest.backgroundPadding+' dp';$('appearanceInfo').textContent=latest.presetName+' · '+latest.fontSize+' sp · font opacity '+Math.round(latest.fontOpacity*100/255)+'% · background opacity '+Math.round(latest.backgroundOpacity*100/255)+'%';updatePreview();$('previewToggle').textContent=latest.previewEnabled?'Turn preview off':'Turn preview on'}catch(e){$('state').textContent='TV connection lost. Reopen the TV app or check Wi‑Fi.'}}
-async function pairRemote(){const code=$('pairingCode').value.trim();if(!/^\d{8}$/.test(code)){$('pairingMessage').textContent='Enter the 8-digit code shown on the TV.';return}const button=$('pairButton');button.disabled=true;$('pairingMessage').textContent='Connecting to the TV…';try{const response=await fetch('/api/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code}),cache:'no-store'});let payload={};try{payload=await response.json()}catch(_){}if(!response.ok)throw Error(payload.error||'Pairing failed.');token=payload.token;localStorage.setItem('subbeam_remote_token',token);$('pairingPanel').hidden=true;$('remoteControls').hidden=false;$('pairingMessage').textContent='';await refresh()}catch(error){$('pairingMessage').textContent=error.message}finally{button.disabled=false}}document.getElementById('pairButton').addEventListener('click',pairRemote);document.getElementById('pairingCode').addEventListener('keydown',event=>{if(event.key==='Enter')pairRemote()});$('pairingPanel').hidden=!!token;$('remoteControls').hidden=!token;setInterval(refresh,800);refresh();
-</script></body></html>
+function toast(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2200)}
+function textInto(node,text){if(node.textContent!==text)node.textContent=text}
+const languageName=code=>[...$('subtitleLanguage').options].find(o=>o.value===code)?.text||code||'';
+const shiftText=s=>Math.abs(s)<.05?'On time':(s>0?'+':'−')+Math.abs(s).toFixed(1)+' s, '+(s>0?'later':'sooner');
+/** Film time now. The TV is asked about once a second, so count on from its last answer. */
+const now=()=>latest?latest.time+(latest.playing?(performance.now()-receivedAt)/1000:0):0;
+
+/* Talking to the TV */
+const DONE={test:'Test sent. Look at the TV',clockSet:'Clock set',syncReset:'Timing reset',calibrationMark:'Marked. Now tap the line',recentSubtitleLoad:'Loading the file…',episodeNext:'Finding the next episode…',episodePrevious:'Finding the previous episode…'};
+async function send(action,amount=0,message=DONE[action]){
+ try{
+  const r=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json','X-Remote-Token':token},body:JSON.stringify({action,amount})});
+  if(!r.ok)throw Error();
+  if(message)toast(message);
+  refresh();return true;
+ }catch(_){toast('Could not reach the TV');return false}
+}
+async function ask(path,data){
+ const loading=path==='download',stop=new AbortController(),timer=setTimeout(()=>stop.abort(),loading?100000:40000);
+ try{
+  const r=await fetch('/api/opensubtitles/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Remote-Token':token},body:JSON.stringify(data),signal:stop.signal});
+  let answer;try{answer=await r.json()}catch(_){throw Error('The TV gave no clear answer. Check that SubBeam is open on the TV.')}
+  if(!r.ok)throw Error(answer.error||'The search failed.');
+  return answer;
+ }catch(error){
+  if(error.name==='AbortError')throw Error('The TV took too long. Try again.');
+  if(error instanceof TypeError)throw Error('Could not reach the TV. Check the Wi-Fi.');
+  throw error;
+ }finally{clearTimeout(timer)}
+}
+
+/* Pairing */
+function showPairing(message){$('pairingPanel').hidden=!!token;$('remoteControls').hidden=!token;if(message!==undefined)$('pairingMessage').textContent=message}
+$('pairForm').addEventListener('submit',async event=>{
+ event.preventDefault();
+ const code=$('pairingCode').value.trim();
+ if(!/^\d{8}$/.test(code)){$('pairingMessage').textContent='Enter the 8-digit code shown on the TV.';return}
+ $('pairButton').disabled=true;$('pairingMessage').textContent='Connecting to the TV…';
+ try{
+  const r=await fetch('/api/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code}),cache:'no-store'});
+  let answer={};try{answer=await r.json()}catch(_){}
+  if(!r.ok)throw Error(answer.error||'That did not work. Try again in a minute.');
+  token=store(answer.token);$('pairingCode').value='';showPairing('');refresh();
+ }catch(error){$('pairingMessage').textContent=error instanceof TypeError?'Could not reach the TV. Check the Wi-Fi.':error.message}
+ finally{$('pairButton').disabled=false}
+});
+
+/* Tabs */
+function go(tab){
+ document.body.dataset.tab=tab;
+ $$('nav button').forEach(b=>b.dataset.go===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+ scrollTo(0,0);drawTvs();if(tab==='sync')follow(true);
+}
+$$('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
+
+/* Look */
+const held={};// Controls the user moves now. The TV's older answer must not move them back.
+const look=key=>Number($$(`[data-set=${key}]`)[0].value);
+const color=key=>$$(`[data-set=${key}]`)[0].value;
+const alpha=n=>Math.max(0,Math.min(255,Math.round(n))).toString(16).padStart(2,'0');
+const LABEL={fontSize:v=>v,verticalPosition:v=>v+'%',backgroundPadding:v=>v,fontOpacity:v=>Math.round(v*100/255)+'%',backgroundOpacity:v=>Math.round(v*100/255)+'%'};
+const STYLES=[['Classic','#fff','rgba(0,0,0,.75)'],['Netflix','#fff','rgba(0,0,0,.82)'],['Prime','#fff','rgba(15,38,64,.82)'],['Strong','#ff0','rgba(0,0,0,.92)'],['Plain','#fff','transparent']];
+$('styles').append(...STYLES.map(([name,front,back],index)=>{const sample=el('span',{textContent:'Aa 字幕'});sample.style.color=front;sample.style.background=back;const b=el('button',{type:'button'},sample,name);b.addEventListener('click',()=>{for(const k in held)delete held[k];send('preset',index)});return b}));
+function drawTvs(){
+ if(!latest)return;
+ $$('[data-value]').forEach(node=>textInto(node,String(LABEL[node.dataset.value](look(node.dataset.value)))));
+ $$('[data-tv]').forEach(screen=>{
+  const unit=screen.clientHeight/540,span=screen.firstElementChild,edit=screen.id==='tvScreen';
+  if(!unit)return;
+  textInto(span,latest.caption||(edit?'Subtitle 字幕':''));
+  span.hidden=!span.textContent||(!edit&&!latest.visible);
+  span.style.fontSize=look('fontSize')*unit+'px';span.style.padding=look('backgroundPadding')*unit+'px';span.style.bottom=look('verticalPosition')+'%';
+  span.style.color=color('fontColor')+alpha(look('fontOpacity'));span.style.backgroundColor=color('backgroundColor')+alpha(look('backgroundOpacity'));
+ });
+}
+const argb=(key,strength)=>((look(strength)<<24)|parseInt(color(key).slice(1),16))|0;
+const SEND={fontSize:()=>send('fontSizeSet',look('fontSize')),verticalPosition:()=>send('positionSet',look('verticalPosition')),backgroundPadding:()=>send('paddingSet',look('backgroundPadding')),
+ fontColor:()=>send('fontColorArgb',argb('fontColor','fontOpacity')),backgroundColor:()=>send('backgroundColorArgb',argb('backgroundColor','backgroundOpacity'))};
+SEND.fontOpacity=SEND.fontColor;SEND.backgroundOpacity=SEND.backgroundColor;
+$$('[data-set]').forEach(input=>{const key=input.dataset.set;
+ input.addEventListener('input',()=>{held[key]=Date.now()+(input.type==='color'?60000:4000);drawTvs()});
+ input.addEventListener('change',()=>{held[key]=Date.now()+2000;SEND[key]()})});
+const screen=$('tvScreen');
+function place(event){
+ const box=screen.getBoundingClientRect(),y=event.clientY-box.top-screen.clientTop,half=screen.firstElementChild.offsetHeight/2;
+ $$('[data-set=verticalPosition]')[0].value=Math.max(3,Math.min(80,Math.round((screen.clientHeight-y-half)/screen.clientHeight*100)));
+ held.verticalPosition=Date.now()+4000;drawTvs();
+}
+screen.addEventListener('pointerdown',event=>{if(event.button)return;screen.setPointerCapture(event.pointerId);place(event)});
+screen.addEventListener('pointermove',event=>{if(screen.hasPointerCapture(event.pointerId))place(event)});
+screen.addEventListener('pointerup',event=>{if(!screen.hasPointerCapture(event.pointerId))return;held.verticalPosition=Date.now()+2000;SEND.verticalPosition()});
+screen.addEventListener('pointercancel',()=>{delete held.verticalPosition});
+addEventListener('resize',drawTvs);
+
+/* Sync: all lines of the file */
+let lines=[],rows=[],linesId='',askingLines=false,current=-1,readingUntil=0,movedByUs=0;
+async function loadLines(){
+ if(askingLines||!latest||latest.linesId===linesId)return;
+ askingLines=true;
+ try{
+  const r=await fetch('/api/lines',{cache:'no-store',headers:{'X-Remote-Token':token}});if(!r.ok)throw Error();
+  const answer=await r.json();linesId=answer.id;lines=answer.lines;current=-1;readingUntil=0;
+  rows=lines.map(([start,text])=>{const b=el('button',{type:'button'},el('time',{className:'num',textContent:clock(start/1000)}),el('span',{textContent:text}));b.addEventListener('click',()=>pickLine(start));return b});
+  $('script').replaceChildren(...(rows.length?rows:[el('p',{className:'muted',textContent:'No lines yet. Load a subtitle in Find.'})]));
+  highlight();follow(true);
+ }catch(_){/* Asked again with the next status. */}finally{askingLines=false}
+}
+function pickLine(start){
+ const heard=latest.calibrationMarked?latest.calibrationPlaybackTime:now(),shift=heard-start/1000;
+ if(Math.abs(shift)>60){toast('That line is more than 1 minute away. Is this the right episode?');return}
+ readingUntil=0;send('syncToLine',start,'Timing: '+shiftText(shift));
+}
+function highlight(){
+ if(!latest||!lines.length)return;
+ const at=(now()-latest.offset)*1000;let low=0,high=lines.length;
+ while(low<high){const middle=(low+high)>>1;lines[middle][0]<=at?low=middle+1:high=middle}
+ const index=low-1;if(index===current)return;
+ rows[current]?.classList.remove('on');rows[current]?.removeAttribute('aria-current');current=index;
+ rows[current]?.classList.add('on');rows[current]?.setAttribute('aria-current','true');follow();
+}
+function follow(force){
+ const box=$('script'),row=rows[Math.max(0,current)];
+ if(!row||!box.offsetHeight||(!force&&(Date.now()<readingUntil||latest?.calibrationMarked)))return;
+ movedByUs=Date.now()+120;box.scrollTop=row.offsetTop-box.clientHeight/2+row.offsetHeight/2;
+}
+$('script').addEventListener('scroll',()=>{if(Date.now()>movedByUs)readingUntil=Date.now()+8000});
+$('toNow').addEventListener('click',()=>{readingUntil=0;follow(true)});
+$('mark').addEventListener('click',()=>latest?.calibrationMarked?send('calibrationCancel',0,'Mark cleared'):send('calibrationMark'));
+let step=500;
+$$('[data-step]').forEach(b=>b.addEventListener('click',()=>{step=Number(b.dataset.step);$$('[data-step]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))}));
+$$('[data-by]').forEach(b=>b.addEventListener('click',()=>send('offset',step*Number(b.dataset.by))));
+$('clockForm').addEventListener('submit',event=>{event.preventDefault();
+ const m=$('clockTime').value.trim().match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
+ if(!m||m[1]>47||m[2]>59||m[3]>59){toast('Write the time like 00:30:00');return}
+ send('clockSet',m[1]*3600+m[2]*60+Number(m[3]))});
+
+/* Find */
+const EPISODE=/^(.+) S(\d{1,3})E(\d{1,4})(?: \(([^)]*)\))?$/i;
+const parse=title=>{const m=String(title||'').trim().match(EPISODE);return m&&{show:m[1],season:Number(m[2]),episode:Number(m[3])}};
+const same=(a,b)=>String(a).toLowerCase()===String(b).toLowerCase();
+const say=text=>{$('findMessage').textContent=text};
+let job=0;// A newer search makes older answers useless.
+function results(...nodes){$('results').replaceChildren(...nodes);$('showsBox').hidden=nodes.length>0||!$('shows').children.length}
+function backButton(action=()=>{job++;results();say('')}){const b=el('button',{type:'button',className:'plain',textContent:'‹ Back'});b.style.justifySelf='start';b.addEventListener('click',action);return b}
+function item(title,note,action,cover){
+ const b=el('button',{type:'button'},el('span',{},el('b',{textContent:title}),el('small',{textContent:note})));
+ if(cover){try{const url=new URL(cover);if(url.protocol==='https:'&&url.hostname==='images.metahub.space'){const image=el('img',{alt:''});image.addEventListener('error',()=>image.remove());image.src=url.href;b.prepend(image)}}catch(_){}}
+ b.addEventListener('click',action);return el('li',{},b);
+}
+const withYear=group=>group.title+(group.year?` (${group.year})`:'');
+async function search(openShow){
+ const query=$('subtitleQuery').value.trim();if(!query){say('Type a show or film name.');$('subtitleQuery').focus();return}
+ const mine=++job;results(backButton());say('Searching…');$('searchSubtitles').disabled=true;
+ try{
+  const groups=(await ask('search',{query,type:$('subtitleType').value,language:$('subtitleLanguage').value})).results||[];
+  if(mine!==job)return;
+  const shows=openShow?groups.filter(g=>g.type==='show'&&same(g.title,query)):[];
+  if(shows.length===1){pickEpisode(shows[0]);return}
+  say(groups.length?'Choose yours.':'Nothing found. Try another name or type.');
+  const list=el('ul',{className:'list'},...groups.map(group=>{const count=(group.files||[]).length;
+   return item(withYear(group),group.type==='show'?'TV show':(group.type==='movie'?'Film':'Episode')+', '+count+(count===1?' file':' files'),()=>group.type==='show'?pickEpisode(group):loadBest(group),group.coverUrl)}));
+  results(backButton(),list);
+ }catch(error){if(mine===job){say(error.message);results(backButton())}}
+ finally{$('searchSubtitles').disabled=false}
+}
+async function pickEpisode(show){
+ const mine=++job;$('searchSubtitles').disabled=false;results(backButton());say('Getting the episodes…');
+ try{
+  const episodes=(await ask('episodes',{id:show.id})).episodes||[];if(mine!==job)return;
+  if(!episodes.length){say('No episode list for this show.');return}
+  const playing=parse(latest?.subtitleTitle),here=playing&&same(playing.show,show.title)?playing:null;
+  const seasons=[...new Set(episodes.map(e=>e.season))],season=el('select',{},...seasons.map(n=>new Option(n===0?'Specials':'Season '+n,n)));
+  season.setAttribute('aria-label','Season');season.value=String(here&&seasons.includes(here.season)?here.season:seasons.find(n=>n>0)??seasons[0]);
+  const grid=el('div',{className:'eps'});
+  const fill=()=>grid.replaceChildren(...episodes.filter(e=>e.season===Number(season.value)).map(e=>{
+   const on=here&&here.season===e.season&&here.episode===e.episode,b=el('button',{type:'button',className:on?'main':'',textContent:e.episode,title:e.name||''});
+   b.setAttribute('aria-label','Episode '+e.episode+(e.name?', '+e.name:'')+(on?', loaded now':''));
+   b.addEventListener('click',()=>findEpisode(show,e.season,e.episode));return b}));
+  season.addEventListener('change',fill);fill();
+  results(backButton(),el('h3',{textContent:withYear(show)}),season,grid);say('Tap an episode. The best file loads by itself.');
+ }catch(error){if(mine===job)say(error.message)}
+}
+async function findEpisode(show,season,episode){
+ const mine=++job;$$('#results .eps button').forEach(b=>b.disabled=true);say(`Finding S${season} E${episode} in ${languageName($('subtitleLanguage').value)}…`);
+ try{
+  const found=((await ask('search',{id:show.id,title:show.title,season,episode,language:$('subtitleLanguage').value})).results||[])[0];
+  if(mine!==job)return;if(!found)throw Error('No file found for this episode.');
+  await loadBest(found,()=>pickEpisode(show));
+ }catch(error){if(mine===job){say(error.message);$$('#results .eps button').forEach(b=>b.disabled=false)}}
+}
+/** Loads the first file that works, then offers the others. */
+async function loadBest(group,back){
+ const mine=++job,files=group.files||[];
+ if(!files.length){say('No file for this one. Try another language.');return}
+ for(const [index,file] of files.slice(0,3).entries()){
+  say('Loading '+withYear(group)+' on the TV…');
+  try{await ask('download',{fileId:file.fileId,title:withYear(group),language:file.language||$('subtitleLanguage').value});loaded(group,files,index,mine,back);return}
+  catch(error){if(mine!==job)return;say(error.message)}
+ }
+ showFiles(group,files,-1,back);
+}
+function loaded(group,files,index,mine,back){const p=artParts(withYear(group));if(p&&group.coverUrl){rememberArt(artKey(p),group.coverUrl);artTitle=null}refresh();toast('Loaded '+withYear(group));if(mine!==job)return;say('Loaded '+withYear(group)+'.');showFiles(group,files,index,back)}
+function showFiles(group,files,used,back){
+ const others=files.map((file,index)=>[file,index]).filter(([,index])=>index!==used);
+ results(backButton(back),...(others.length?[el('h3',{textContent:'Words do not match? Try another file'}),el('ul',{className:'list'},...others.map(([file,index])=>
+  item(file.label||file.fileName||'File '+(index+1),languageName(file.language)+(file.hearingImpaired?', with sound notes':''),async()=>{
+   const mine=++job;$$('#results .list button').forEach(b=>b.disabled=true);say('Loading the file on the TV…');
+   try{await ask('download',{fileId:file.fileId,title:withYear(group),language:file.language||$('subtitleLanguage').value});loaded(group,files,index,mine,back)}
+   catch(error){if(mine===job){say(error.message);$$('#results .list button').forEach(b=>b.disabled=false)}}})))]:[]));
+}
+const IN_NAME=/^(.* S\d{1,3}E)(\d{1,4})$/i;
+const showAdjust=()=>{$('episodeAdjust').hidden=!IN_NAME.test($('subtitleQuery').value.trim())};
+function adjust(by){const m=$('subtitleQuery').value.trim().match(IN_NAME);if(m)$('subtitleQuery').value=m[1]+String(Math.max(1,Number(m[2])+by)).padStart(2,'0')}
+$('episodeMinus').addEventListener('click',()=>adjust(-1));$('episodePlus').addEventListener('click',()=>adjust(1));
+$('subtitleQuery').addEventListener('input',showAdjust);
+$('searchForm').addEventListener('submit',event=>{event.preventDefault();search()});
+function openShow(show,language){$('subtitleQuery').value=show;$('subtitleType').value='episode';if(language)setLanguage(language);showAdjust();search(true)}
+function setLanguage(code){if([...$('subtitleLanguage').options].some(o=>o.value===code))$('subtitleLanguage').value=code}
+let myShows=[];
+$('currentShow').addEventListener('click',async()=>{
+ $('currentShow').disabled=true;results();say('Asking the TV…');const mine=++job;
+ try{
+  const show=await ask('current',{});if(mine!==job)return;
+  $('subtitleQuery').value=show.query;$('subtitleType').value=show.isShow?'episode':'any';showAdjust();
+  say(show.isShow?'Netflix may still list the episode before. Fix it with − or +, then press Search.':'This is the last title Netflix listed. Check it, then press Search.');
+  $('subtitleQuery').scrollIntoView({block:'center'});
+ }catch(error){
+  if(mine!==job)return;
+  const last=myShows[0];
+  if(last&&/not saved a show/i.test(error.message)){await openLast(last);return}
+  say(error.message);$('findMessage').scrollIntoView({block:'center'});
+ }finally{$('currentShow').disabled=false}
+});
+async function openLast(last){openShow(last.show,last.language);toast('Netflix gave no title. Here is your last show.');$('subtitleQuery').scrollIntoView({block:'center'})}
+let recentKey='';
+function drawRecent(){
+ const downloads=latest.recentDownloads||[],searches=latest.recentSearches||[],playing=parse(latest.subtitleTitle);
+ const key=JSON.stringify([downloads,searches,latest.subtitleTitle,latest.subtitleLanguage]);if(key===recentKey)return;recentKey=key;
+ if(!setLanguage.done&&(latest.subtitleLanguage||searches[0]?.language)){setLanguage.done=true;setLanguage(latest.subtitleLanguage||searches[0].language)}
+ const seen=new Set();myShows=[];
+ const add=(title,language)=>{const p=parse(title);if(!p||seen.has(p.show.toLowerCase()))return;seen.add(p.show.toLowerCase());myShows.push({...p,language})};
+ add(latest.subtitleTitle,latest.subtitleLanguage);downloads.forEach(d=>add(d.title,d.language));searches.forEach(s=>add(s.query,s.language));
+ $('shows').replaceChildren(...myShows.slice(0,8).map(s=>item(s.show,(playing&&same(playing.show,s.show)?'On TV: ':'Last: ')+`S${s.season} E${s.episode}, ${languageName(s.language)}`,()=>openShow(s.show,s.language))));
+ $('showsBox').hidden=!myShows.length||$('results').children.length>0;
+ $('recentDownloads').replaceChildren(...downloads.map((d,index)=>item(d.title||d.fileName||'Subtitle',languageName(d.language),()=>send('recentSubtitleLoad',index))));
+ $('recentSearches').replaceChildren(...searches.map(s=>item(s.query||'Search',languageName(s.language),()=>{$('subtitleQuery').value=s.query||'';$('subtitleType').value=s.type||'any';setLanguage(s.language);showAdjust();search();scrollTo(0,0)})));
+ $('recentBox').hidden=!downloads.length&&!searches.length;
+}
+
+/* The picture of the show, behind the subtitle. Only for show; without one the TV stays grey. */
+const ART='subbeam_pictures',lookedUp=new Set();
+let art={},artTitle=null;
+try{art=JSON.parse(localStorage.getItem(ART))||{}}catch(_){}
+const artParts=title=>{const m=String(title||'').trim().match(/^(.+?)( S\d{1,3}E\d{1,4})?(?: \((\d{4})[^)]*\))?$/i);return m&&{name:m[1],show:!!m[2],year:m[3]||''}};
+/** Films are kept with their year, as many films share a name. */
+const artKey=p=>(p.name+(p.show?'':' '+p.year)).toLowerCase();
+function rememberArt(key,cover){
+ const id=String(cover||'').match(/\/(tt\d+)\//)?.[1];if(!id)return;
+ delete art[key];art[key]=id;for(const old of Object.keys(art).slice(0,-60))delete art[old];
+ try{localStorage.setItem(ART,JSON.stringify(art))}catch(_){}
+}
+function drawArt(){
+ const title=latest?.subtitleTitle||'';if(title===artTitle)return;artTitle=title;
+ const parts=artParts(title),id=parts&&art[artKey(parts)];
+ $$('[data-tv] img').forEach(image=>{image.hidden=true;image.removeAttribute('src');
+  if(id)image.src=`https://images.metahub.space/background/${innerWidth>=600?'medium':'small'}/${id}/img`});
+ if(parts&&!id)findArt(parts);
+}
+$$('[data-tv] img').forEach(image=>{image.addEventListener('load',()=>{image.hidden=false});image.addEventListener('error',()=>{image.hidden=true})});
+/** The file was loaded on another device, so ask once which show it is. */
+async function findArt(parts){
+ const key=artKey(parts);if(lookedUp.has(key))return;lookedUp.add(key);
+ try{
+  const groups=((await ask('search',{query:parts.name,type:parts.show?'episode':'movie',language:$('subtitleLanguage').value})).results||[]).filter(g=>same(g.title,parts.name));
+  const found=groups.find(g=>parts.year&&String(g.year).startsWith(parts.year))||groups[0];
+  if(found){rememberArt(key,found.coverUrl);artTitle=null;drawArt()}
+ }catch(_){/* No picture then. */}
+}
+
+/* Drawing what the TV says */
+function toggle(id,on){$(id).setAttribute('aria-checked',String(!!on));textInto($(id).querySelector('i'),on?'On':'Off')}
+function badge(ok,text){$('badge').classList.toggle('ok',ok);textInto($('badgeText'),text)}
+function draw(){
+ const s=latest,title=s.subtitleTitle||s.filename||'',p=parse(title);
+ badge(true,'TV connected');
+ textInto($('title'),title?(p?`${p.show} S${p.season} E${p.episode}`:title):s.loaded?'Subtitle loaded':'No subtitle loaded');
+ textInto($('meta'),[s.loaded?languageName(s.subtitleLanguage):title?'No file loaded':'',s.mediaSessionActive?s.mediaSessionApp:'',s.playing?'Playing':'Paused',s.visible?'':'Subtitle hidden'].filter(Boolean).join(' · '));
+ $('progressBox').hidden=!s.loaded;$('goFind').hidden=s.loaded||!!s.episodeKnown;
+ textInto($('length'),s.duration>0?'about '+clock(s.duration):'');
+ $('episodeBox').hidden=!s.episodeKnown;$$('#episodeBox button').forEach(b=>b.disabled=!!s.episodeBusy);
+ textInto($('episodeMessage'),s.episodeMessage||'');
+ $$('[data-offset]').forEach(node=>textInto(node,shiftText(s.offset)));
+ textInto($('overlayToggle'),s.visible?'Hide':'Show');$('overlayToggle').setAttribute('aria-label',(s.visible?'Hide':'Show')+' subtitle on the TV');
+ toggle('autoNext',s.autoNext);toggle('followNetflix',s.followNetflix);toggle('autoSync',s.autoSyncEnabled);toggle('preview',s.previewEnabled);
+ textInto($('followMessage'),s.followMessage||'');textInto($('recentMessage'),s.recentSubtitleMessage||'');
+ textInto($('syncHelp'),s.calibrationMarked?`Marked at ${clock(s.calibrationPlaybackTime)}. Now tap the line you heard then.`:'Listen to the TV. When a line is spoken, tap it here. The timing is then right.');
+ textInto($('mark'),s.calibrationMarked?'Clear mark':'Mark now, pick line after');$('mark').disabled=!s.loaded;$('toNow').disabled=!s.loaded;
+ textInto($('syncProfileInfo'),s.syncProfileSaved?'Saved for this subtitle file.':'Changes are saved for this subtitle file.');
+ textInto($('autoSyncInfo'),s.mediaSyncError||(!s.mediaSyncAccess?'Turn on Notification access for SubBeam on the TV to use this.':!s.autoSyncEnabled?'Off. You set the clock by hand below.':s.mediaSessionActive?`Following ${s.mediaSessionApp||'the video app'}.`:'On. Play something in Netflix, Max or Prime Video.'));
+ $('manualClock').hidden=!!s.autoSyncEnabled;textInto($('play'),s.playing?'Pause':'Play');
+ $$('[data-set]').forEach(input=>{const key=input.dataset.set;if((held[key]||0)<Date.now()){const value=String(s[key]).toLowerCase();if(input.value!==value)input.value=value}});
+ [...$('styles').children].forEach((b,index)=>b.setAttribute('aria-pressed',String(index===s.presetIndex)));
+ drawRecent();drawArt();drawTvs();tick();loadLines();
+}
+function tick(){if(!latest)return;textInto($('clock'),clock(now()));$('progress').style.width=(latest.duration>0?Math.min(100,now()/latest.duration*100):0)+'%';highlight()}
+async function refresh(){
+ if(!token){showPairing();return}
+ const mine=++asked;
+ try{
+  const r=await fetch('/api/status',{cache:'no-store',headers:{'X-Remote-Token':token}});
+  if(r.status===403){token=store('');showPairing('The TV does not know this device. Enter the code shown on the TV. You do this once.');return}
+  if(!r.ok)throw Error();
+  const answer=await r.json();if(mine<shown)return;shown=mine;latest=answer;receivedAt=performance.now();
+ }catch(_){if(mine>=shown)badge(false,'TV not reached');return}
+ draw();
+}
+$$('button[data-action]').forEach(b=>b.addEventListener('click',()=>send(b.dataset.action,Number(b.dataset.amount||0))));
+$('overlayToggle').addEventListener('click',()=>send('captions'));
+showPairing();go('now');refresh();setInterval(refresh,800);setInterval(tick,250);
+</script>
+</body>
+</html>
